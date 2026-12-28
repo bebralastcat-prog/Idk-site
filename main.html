@@ -582,9 +582,13 @@
     <div class="sim-lbl"><span>Строгость щипка (от случайных срабатываний)</span></div>
     <div class="sim-grid-3">
       <button id="pinch-soft" class="sim-btn" type="button">Мягкий</button>
-      <button id="pinch-mid" class="sim-btn" type="button">Средний</button>
-      <button id="pinch-strict" class="sim-btn on" type="button">Строгий</button>
+      <button id="pinch-mid" class="sim-btn on" type="button">Средний</button>
+      <button id="pinch-strict" class="sim-btn" type="button">Строгий</button>
     </div>
+  </div>
+  <div class="sim-row">
+    <div class="sim-lbl"><span>Поворот камеры жестами</span><span id="cam-turn-lbl">ВКЛ</span></div>
+    <button id="btn-toggle-cam-turn" class="sim-btn on" type="button">🔄 Поворот камеры жестом: ВКЛ</button>
   </div>
   <div class="sim-row">
     <div class="sim-lbl"><span>Скорость поворота камеры</span><span id="turn-spd-lbl">1.4×</span></div>
@@ -1815,14 +1819,15 @@
     eyeOffsetY: 0,
     rawEyeX: 0.5,
     rawEyeY: 0.5,
-    pinchPreset: 'strict', // 'soft' | 'mid' | 'strict'
+    pinchPreset: 'mid', // 'soft' | 'mid' | 'strict'
+    camTurnEnabled: true,
     turnSpeed: 1.4
   };
 
   function getPinchThresholds() {
-    if (simCfg.pinchPreset === 'soft') return { idxIn: 0.34, idxOut: 0.44, midIn: 0.30, ringIn: 0.30 };
-    if (simCfg.pinchPreset === 'mid') return { idxIn: 0.28, idxOut: 0.37, midIn: 0.25, ringIn: 0.25 };
-    return { idxIn: 0.23, idxOut: 0.32, midIn: 0.21, ringIn: 0.21 }; // strict: prevents accidental grabs/triggers!
+    if (simCfg.pinchPreset === 'soft') return { idxIn: 0.40, idxOut: 0.50, midIn: 0.30, ringIn: 0.30 };
+    if (simCfg.pinchPreset === 'mid') return { idxIn: 0.34, idxOut: 0.44, midIn: 0.26, ringIn: 0.26 };
+    return { idxIn: 0.28, idxOut: 0.38, midIn: 0.22, ringIn: 0.22 }; // strict
   }
 
   function openSimSettings() {
@@ -1850,6 +1855,23 @@
   document.getElementById('pinch-soft').addEventListener('click', () => { simCfg.pinchPreset = 'soft'; updatePinchPresetUI(); sfx.click(); });
   document.getElementById('pinch-mid').addEventListener('click', () => { simCfg.pinchPreset = 'mid'; updatePinchPresetUI(); sfx.click(); });
   document.getElementById('pinch-strict').addEventListener('click', () => { simCfg.pinchPreset = 'strict'; updatePinchPresetUI(); sfx.click(); });
+
+  const btnToggleCamTurn = document.getElementById('btn-toggle-cam-turn');
+  const camTurnLbl = document.getElementById('cam-turn-lbl');
+  btnToggleCamTurn.addEventListener('click', () => {
+    simCfg.camTurnEnabled = !simCfg.camTurnEnabled;
+    btnToggleCamTurn.classList.toggle('on', simCfg.camTurnEnabled);
+    btnToggleCamTurn.textContent = simCfg.camTurnEnabled ? '🔄 Поворот камеры жестом: ВКЛ' : '🔄 Поворот камеры жестом: ВЫКЛ';
+    camTurnLbl.textContent = simCfg.camTurnEnabled ? 'ВКЛ' : 'ВЫКЛ';
+    if (!simCfg.camTurnEnabled) {
+      handState.turnDir = null;
+      handState.turnYawRate = 0;
+      handState.turnPitchRate = 0;
+      handState.isOpenPalmVisual = false;
+    }
+    sfx.click();
+    showToast(simCfg.camTurnEnabled ? '🔄 Поворот жестом ВКЛ' : '🔒 Поворот жестом ВЫКЛ', 1200);
+  });
 
   document.getElementById('btn-turn-slow').addEventListener('click', () => {
     simCfg.turnSpeed = Math.max(0.6, +(simCfg.turnSpeed - 0.25).toFixed(2));
@@ -1917,6 +1939,7 @@
     handPitch: 0, handYaw: 0, handRoll: 0,
     // Pinch states with hold-duration debounce (eliminates accidental triggers while moving!)
     pinchIndex: false, wasPinchIndex: false,
+    handEnteredAt: 0,
     midHoldStart: 0, midFired: false, lastMidTrigger: 0,
     ringHoldStart: 0, ringFired: false, lastRingTrigger: 0,
     // Movement & Hold-to-Turn camera (0.65s dwell)
@@ -2058,6 +2081,13 @@
 
   // Hold-to-turn helper (0.65s dwell when open palm is in outer edge zone!)
   function updateHoldToTurn(isOpenPalm, px, py, now) {
+    if (!simCfg.camTurnEnabled) {
+      handState.isOpenPalmVisual = false;
+      handState.turnDir = null;
+      handState.turnYawRate = 0;
+      handState.turnPitchRate = 0;
+      return false;
+    }
     handState.isOpenPalmVisual = isOpenPalm && !heldItem && !vrMenu.open && !simSettingsEl.classList.contains('open');
     if (!handState.isOpenPalmVisual) {
       handState.turnDir = null;
@@ -2168,7 +2198,15 @@
 
   function processHandLandmarks(lm) {
     const now = performance.now();
+    if (!handState.visible) {
+      handState.handEnteredAt = now;
+      handState.midHoldStart = 0;
+      handState.ringHoldStart = 0;
+      handState.midFired = false;
+      handState.ringFired = false;
+    }
     handState.visible = true;
+    const handSettled = (now - handState.handEnteredAt) > 450;
 
     const palmSize = Math.max(0.05, dist2D(lm[0], lm[9]));
     handState.prevDepthScale = handState.depthScale;
@@ -2187,14 +2225,20 @@
     handState.handYaw += (Math.max(-1.2, Math.min(1.2, -dirX * 3.0)) - handState.handYaw) * 0.35;
     handState.handRoll += (Math.atan2(rollY, rollX) - handState.handRoll) * 0.25;
 
-    // Crisp 2D normalized distances (exact feel of the first responsive version!)
+    // Clean 2D normalized distances with strict finger separation (no false menu opens on Index+Thumb pinch!)
     const th = getPinchThresholds();
     const dIdx = dist2D(lm[4], lm[8]) / palmSize;
     const dMid = dist2D(lm[4], lm[12]) / palmSize;
     const dRing = dist2D(lm[4], lm[16]) / palmSize;
 
+    // Prioritize Index + Thumb pinch so grabbing an object NEVER gets hijacked by Settings or 3D Menu!
+    const idxIsClosest = dIdx <= dMid * 1.15 && dIdx <= dRing * 1.15;
     handState.wasPinchIndex = handState.pinchIndex;
-    handState.pinchIndex = handState.pinchIndex ? (dIdx < th.idxOut) : (dIdx < th.idxIn);
+    if (handState.pinchIndex) {
+      handState.pinchIndex = dIdx < th.idxOut;
+    } else {
+      handState.pinchIndex = dIdx < th.idxIn && idxIsClosest;
+    }
 
     const extIndex = isFingerExtended(lm, 8, 6, 1.05);
     const extMiddle = isFingerExtended(lm, 12, 10, 1.08);
@@ -2210,29 +2254,32 @@
     const ndcX = ptrX * 2 - 1;
     const ndcY = -(ptrY * 2 - 1);
 
-    // ALWAYS show hand Air-Cursor when hand is visible (fixes cursor disappearing when aiming at objects!)
+    // ALWAYS show hand Air-Cursor when hand is visible
     airCursor.style.left = (handState.cx * window.innerWidth) + 'px';
     airCursor.style.top = (handState.cy * window.innerHeight) + 'px';
     airCursor.classList.add('visible');
     airCursor.classList.toggle('pinch', handState.pinchIndex);
 
-    // 1. RING + THUMB (clean rising edge with cooldown -> Open 3D Object VR Menu)
-    const ringTouching = dRing < (th.ringIn + 0.08) && dRing < dMid * 0.92;
+    // 1. RING + THUMB (only when clearly closer than Index & Middle, held 220ms after hand settled)
+    const ringTouching = handSettled && dRing < th.ringIn && dRing < dIdx * 0.78 && dRing < dMid * 0.84;
     if (ringTouching) {
-      if (!handState.ringFired && (now - handState.lastRingTrigger > 750)) {
+      if (!handState.ringHoldStart) handState.ringHoldStart = now;
+      if (!handState.ringFired && (now - handState.ringHoldStart >= 220) && (now - handState.lastRingTrigger > 950)) {
         handState.ringFired = true;
         handState.lastRingTrigger = now;
         const target = heldItem || hoveredItem || findTargetItem(ndcX, ndcY);
         if (target) { openVRMenu(target); setGestureBadge('💍 3D-меню'); }
       }
-    } else if (dRing > (th.ringIn + 0.16)) {
-      handState.ringFired = false;
+    } else {
+      handState.ringHoldStart = 0;
+      if (dRing > th.ringIn + 0.12) handState.ringFired = false;
     }
 
-    // 2. MIDDLE + THUMB (instant responsive rising edge like v1 -> Use held item OR Open Simulation Settings if empty!)
-    const midTouching = dMid < (th.midIn + 0.13) && !ringTouching;
-    if (midTouching) {
-      if (!handState.midFired && (now - handState.lastMidTrigger > 450)) {
+    // 2. MIDDLE + THUMB (never fires during Index+Thumb grab! Clearly closest finger, held 180ms)
+    const midClearlyClosest = dMid < th.midIn && !ringTouching && dMid < dRing * 0.88 && (heldItem ? dMid < dIdx * 0.90 : (!handState.pinchIndex && dMid < dIdx * 0.76));
+    if (handSettled && midClearlyClosest) {
+      if (!handState.midHoldStart) handState.midHoldStart = now;
+      if (!handState.midFired && (now - handState.midHoldStart >= 180) && (now - handState.lastMidTrigger > 850)) {
         handState.midFired = true;
         handState.lastMidTrigger = now;
         if (heldItem) {
@@ -2243,8 +2290,9 @@
           setGestureBadge('⚙️ Настройки');
         }
       }
-    } else if (dMid > (th.midIn + 0.21)) {
-      handState.midFired = false;
+    } else {
+      handState.midHoldStart = 0;
+      if (dMid > th.midIn + 0.12) handState.midFired = false;
     }
 
     const pinchJustStarted = handState.pinchIndex && !handState.wasPinchIndex;
@@ -2663,7 +2711,7 @@
       camPip.classList.toggle('rear', handState.facingMode === 'environment');
       camPip.classList.add('visible');
       btnCam.textContent = '📷 ВКЛ'; btnCam.classList.add('cam-on');
-      camPipTag.textContent = selectedMode === 'ai' ? 'ЗАГРУЗКА AI...' : 'LOCAL CV...';
+      camPipTag.textContent = selectedMode === 'ai' ? 'AI GPU (10-20с)...' : 'LOCAL CV...';
 
       await new Promise((res) => { if (camVideo.readyState >= 1) return res(); camVideo.onloadedmetadata = () => res(); setTimeout(res, 1500); });
       await camVideo.play().catch(() => {});
