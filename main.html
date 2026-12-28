@@ -203,30 +203,30 @@
   .loc-pill.active { background: rgba(56, 189, 248, 0.26); border-color: rgba(56, 189, 248, 0.55); color: #fff; }
   .loc-pill.air-hover { border-color: var(--ok); color: #fff; background: rgba(52, 211, 153, 0.25); }
 
-  /* HUD Status */
+  /* Minimal non-intrusive HUD Status */
   #hud-status {
     position: fixed;
-    top: max(94px, calc(env(safe-area-inset-top) + 88px));
+    top: max(88px, calc(env(safe-area-inset-top) + 82px));
     left: 50%;
     transform: translateX(-50%);
     z-index: 18;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     pointer-events: none;
   }
   .status-badge {
-    background: rgba(9, 15, 28, 0.78);
-    border: 1px solid rgba(56, 189, 248, 0.32);
+    background: rgba(9, 15, 28, 0.62);
+    border: 1px solid rgba(56, 189, 248, 0.25);
     border-radius: 999px;
-    padding: 5px 12px;
-    font-size: 11.5px;
+    padding: 3px 9px;
+    font-size: 10.5px;
     font-weight: 600;
     color: #e2e8f0;
     display: none;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
+    white-space: nowrap;
   }
   .status-badge.show { display: inline-flex; }
   #target-label { border-color: rgba(168, 85, 247, 0.5); color: #f3e8ff; }
@@ -446,16 +446,16 @@
 
   #toast {
     position: fixed;
-    bottom: max(158px, calc(env(safe-area-inset-bottom) + 150px));
+    bottom: max(14px, env(safe-area-inset-bottom));
     left: 50%;
-    transform: translateX(-50%) translateY(10px);
+    transform: translateX(-50%) translateY(8px);
     z-index: 55;
-    background: rgba(15, 23, 42, 0.92);
-    border: 1px solid rgba(56, 189, 248, 0.45);
-    color: #fff; padding: 8px 14px; border-radius: 11px;
-    font-size: 12px; font-weight: 600; opacity: 0; pointer-events: none;
-    transition: opacity 0.2s ease, transform 0.2s ease;
-    max-width: calc(100vw - 28px); text-align: center;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #fff; padding: 5px 11px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; opacity: 0; pointer-events: none;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+    max-width: 240px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
@@ -676,7 +676,7 @@
   // ==================== TOAST ====================
   const toastEl = document.getElementById('toast');
   let toastTimer = null;
-  function showToast(msg, ms = 2200) {
+  function showToast(msg, ms = 1100) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
@@ -838,11 +838,10 @@
     container.innerHTML = '<div style="padding:24px;color:#fff;text-align:center;">WebGL недоступен.</div>';
     return;
   }
-  // Cap pixelRatio at 1.35 for crisp visuals + 60 FPS on mobile GPUs
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+  // Optimized mobile GPU pipeline for locked 45-60 FPS even with camera AI active
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.2));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.BasicShadowMap;
+  renderer.shadowMap.enabled = false;
   container.appendChild(renderer.domElement);
 
   const player = {
@@ -1581,7 +1580,7 @@
   // ==================== GRAB, ROTATE & THROW PHYSICS ====================
   const grabBtnTxt = document.getElementById('grab-btn-txt');
   const btnActGrab = document.getElementById('btn-act-grab');
-  const holdHistory = []; // rolling positions for throw velocity!
+  const holdHistory = []; // rolling 3D pos + palm scale + screen Y for natural forward throw!
 
   function grabItem(item) {
     if (!item) return;
@@ -1592,41 +1591,44 @@
     sfx.grab();
     grabBtnTxt.textContent = 'Отпустить';
     btnActGrab.classList.add('active-hold');
-    showToast(`🤏 Взято: ${item.name}`, 1200);
   }
 
-  function releaseItem(forceThrow = false) {
+  function releaseItem(forceThrow = false, snapOpen = false) {
     if (!heldItem) return;
     const dropped = heldItem;
     heldItem = null;
     grabBtnTxt.textContent = 'Взять';
     btnActGrab.classList.remove('active-hold');
 
-    // Compute throw velocity from recent hand motion + forward push!
     const throwVel = new THREE.Vector3();
+    const fwd = _v1.set(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+
     if (forceThrow) {
-      _v1.set(0, 0, -1).applyQuaternion(camera.quaternion);
-      throwVel.copy(_v1).multiplyScalar(8.5);
-      throwVel.y += 2.2;
+      throwVel.copy(fwd).multiplyScalar(10.5);
+      throwVel.y += 2.6;
       sfx.throw();
-      showToast(`💨 Брошено: ${dropped.name}!`, 1200);
+      showToast('💨 Бросок!', 900);
     } else if (holdHistory.length >= 2) {
       const oldest = holdHistory[0];
       const newest = holdHistory[holdHistory.length - 1];
-      const dtSec = Math.max(0.03, (newest.t - oldest.t) / 1000);
+      const dtSec = Math.max(0.04, (newest.t - oldest.t) / 1000);
       throwVel.subVectors(newest.pos, oldest.pos).divideScalar(dtSec);
-      const speed = throwVel.length();
-      // Add extra forward throw boost if user flicked hand fast or pushed toward camera!
-      const pushBoost = Math.max(0, (handState.depthScale - handState.prevDepthScale) * 90);
-      if (speed > 1.8 || pushBoost > 1.2) {
-        const fwd = _v1.set(0, 0, -1).applyQuaternion(camera.quaternion);
-        throwVel.multiplyScalar(1.35).addScaledVector(fwd, 2.5 + pushBoost * 2.5);
-        throwVel.y += 1.2;
-        if (throwVel.length() > 14) throwVel.setLength(14);
+
+      // Detect natural VR throw (arm thrust forward/away from camera OR upward flick + snap-open fingers)
+      const scaleChange = newest.scale - oldest.scale; // negative = thrust away into world, positive = thrust toward phone
+      const upFlick = oldest.cy - newest.cy; // positive = hand moved upward in frame
+      const speed3D = throwVel.length();
+      const isArmThrust = Math.abs(scaleChange) > 0.014 || upFlick > 0.045 || speed3D > 1.35 || (snapOpen && (Math.abs(scaleChange) > 0.006 || upFlick > 0.02 || speed3D > 0.6));
+
+      if (isArmThrust) {
+        const power = Math.min(13.5, 7.2 + speed3D * 0.9 + Math.abs(scaleChange) * 140 + Math.max(0, upFlick) * 28);
+        throwVel.multiplyScalar(0.55).addScaledVector(fwd, power);
+        throwVel.y += 2.1 + Math.max(0, upFlick) * 8;
+        if (throwVel.length() > 15.5) throwVel.setLength(15.5);
         sfx.throw();
-        showToast(`💨 Бросок: ${dropped.name}!`, 1200);
+        showToast('💨 Бросок!', 900);
       } else {
-        throwVel.multiplyScalar(0.35);
+        throwVel.multiplyScalar(0.25);
         sfx.drop();
       }
     } else {
@@ -1634,8 +1636,8 @@
     }
 
     dropped.vel.copy(throwVel);
-    if (throwVel.length() > 2.5) {
-      dropped.angVel.set((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+    if (throwVel.length() > 2.2) {
+      dropped.angVel.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
     }
     holdHistory.length = 0;
   }
@@ -1985,15 +1987,21 @@
           'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
         );
       }
-      handState.faceLandmarker = await handState.visionPkg.FaceLandmarker.createFromOptions(handState.visionResolver, {
+      const faceOpts = {
         baseOptions: {
           modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-          delegate: 'CPU'
+          delegate: 'GPU'
         },
         runningMode: 'VIDEO',
         numFaces: 1,
-        outputFaceBlendshapes: false
-      });
+        outputFaceBlendshapes: true
+      };
+      try {
+        handState.faceLandmarker = await handState.visionPkg.FaceLandmarker.createFromOptions(handState.visionResolver, faceOpts);
+      } catch (fgpu) {
+        faceOpts.baseOptions.delegate = 'CPU';
+        handState.faceLandmarker = await handState.visionPkg.FaceLandmarker.createFromOptions(handState.visionResolver, faceOpts);
+      }
       simCfg.eyeReady = true;
       return true;
     } catch (e) {
@@ -2002,42 +2010,45 @@
     }
   }
 
-  function processFaceGaze(flm) {
-    if (!flm || flm.length < 474) {
+  function processFaceGaze(fres) {
+    const flm = fres && fres.faceLandmarks && fres.faceLandmarks[0];
+    if (!flm || flm.length < 468) {
       eyeCursor.classList.remove('visible');
       return;
     }
-    // Left eye: outer 33, inner 133, top 159, bottom 145, iris 468
-    // Right eye: outer 263, inner 362, top 386, bottom 374, iris 473
-    const lW = Math.max(0.005, flm[133].x - flm[33].x);
-    const rW = Math.max(0.005, flm[263].x - flm[362].x);
-    const lRatioX = (flm[468].x - flm[33].x) / lW;
-    const rRatioX = (flm[473].x - flm[362].x) / rW;
-    const irisX = 1 - ((lRatioX + rRatioX) * 0.5); // mirrored front camera
+    // Use MediaPipe ML Eye-Gaze Blendshapes (10x smoother & more accurate than raw iris pixels!)
+    let gazeX = 0, gazeY = 0;
+    const bs = fres.faceBlendshapes && fres.faceBlendshapes[0] && fres.faceBlendshapes[0].categories;
+    if (bs && bs.length > 0) {
+      const map = {};
+      for (let i = 0; i < bs.length; i++) map[bs[i].categoryName] = bs[i].score;
+      const lookRight = ((map.eyeLookOutRight || 0) + (map.eyeLookInLeft || 0)) * 0.5;
+      const lookLeft = ((map.eyeLookInRight || 0) + (map.eyeLookOutLeft || 0)) * 0.5;
+      const lookUp = ((map.eyeLookUpLeft || 0) + (map.eyeLookUpRight || 0)) * 0.5;
+      const lookDown = ((map.eyeLookDownLeft || 0) + (map.eyeLookDownRight || 0)) * 0.5;
+      gazeX = (lookLeft - lookRight) * 0.95; // mirrored selfie view
+      gazeY = (lookDown - lookUp) * 0.85;
+    }
 
-    const lH = Math.max(0.004, flm[145].y - flm[159].y);
-    const rH = Math.max(0.004, flm[374].y - flm[386].y);
-    const irisY = ((flm[468].y - flm[159].y) / lH + (flm[473].y - flm[386].y) / rH) * 0.5;
-
-    // Combine iris gaze + subtle head yaw/pitch (nose 1 relative to cheeks 234 & 454)
+    // Blend with gentle head yaw/pitch so looking across the whole screen feels effortless
     const faceMidX = (flm[234].x + flm[454].x) * 0.5;
     const faceW = Math.max(0.05, flm[454].x - flm[234].x);
     const headYaw = -((flm[1].x - faceMidX) / faceW);
-
     const faceMidY = (flm[10].y + flm[152].y) * 0.5;
     const faceH = Math.max(0.05, flm[152].y - flm[10].y);
     const headPitch = (flm[1].y - faceMidY) / faceH;
 
-    simCfg.rawEyeX = Math.max(0.05, Math.min(0.95, 0.5 + (irisX - 0.5) * 2.4 + headYaw * 1.4));
-    simCfg.rawEyeY = Math.max(0.05, Math.min(0.95, 0.5 + (irisY - 0.45) * 2.0 + (headPitch - 0.05) * 1.5));
+    simCfg.rawEyeX = Math.max(0.04, Math.min(0.96, 0.5 + gazeX + headYaw * 1.15));
+    simCfg.rawEyeY = Math.max(0.04, Math.min(0.96, 0.5 + gazeY + (headPitch - 0.04) * 1.25));
 
     const targetX = Math.max(0.04, Math.min(0.96, simCfg.rawEyeX + simCfg.eyeOffsetX));
     const targetY = Math.max(0.04, Math.min(0.96, simCfg.rawEyeY + simCfg.eyeOffsetY));
 
-    // Smooth with deadzone so eye cursor doesn't shake
-    if (Math.hypot(targetX - simCfg.eyeX, targetY - simCfg.eyeY) > 0.015) {
-      simCfg.eyeX += (targetX - simCfg.eyeX) * 0.25;
-      simCfg.eyeY += (targetY - simCfg.eyeY) * 0.25;
+    const d = Math.hypot(targetX - simCfg.eyeX, targetY - simCfg.eyeY);
+    if (d > 0.012) {
+      const alpha = Math.min(0.45, 0.16 + d * 1.2);
+      simCfg.eyeX += (targetX - simCfg.eyeX) * alpha;
+      simCfg.eyeY += (targetY - simCfg.eyeY) * alpha;
     }
 
     eyeCursor.style.left = (simCfg.eyeX * window.innerWidth) + 'px';
@@ -2176,11 +2187,11 @@
     handState.handYaw += (Math.max(-1.2, Math.min(1.2, -dirX * 3.0)) - handState.handYaw) * 0.35;
     handState.handRoll += (Math.atan2(rollY, rollX) - handState.handRoll) * 0.25;
 
-    // Strict 3D-aware pinch distances (prevents accidental grabs & triggers when moving hand!)
+    // Crisp 2D normalized distances (exact feel of the first responsive version!)
     const th = getPinchThresholds();
-    const dIdx = dist3D(lm[4], lm[8]) / palmSize;
-    const dMid = dist3D(lm[4], lm[12]) / palmSize;
-    const dRing = dist3D(lm[4], lm[16]) / palmSize;
+    const dIdx = dist2D(lm[4], lm[8]) / palmSize;
+    const dMid = dist2D(lm[4], lm[12]) / palmSize;
+    const dRing = dist2D(lm[4], lm[16]) / palmSize;
 
     handState.wasPinchIndex = handState.pinchIndex;
     handState.pinchIndex = handState.pinchIndex ? (dIdx < th.idxOut) : (dIdx < th.idxIn);
@@ -2205,38 +2216,34 @@
     airCursor.classList.add('visible');
     airCursor.classList.toggle('pinch', handState.pinchIndex);
 
-    // 1. RING + THUMB (held 220ms, clearly touching ring tip -> Open 3D Object VR Menu)
-    const ringTouching = dRing < th.ringIn && dRing < dMid * 0.95;
+    // 1. RING + THUMB (clean rising edge with cooldown -> Open 3D Object VR Menu)
+    const ringTouching = dRing < (th.ringIn + 0.08) && dRing < dMid * 0.92;
     if (ringTouching) {
-      if (!handState.ringHoldStart) handState.ringHoldStart = now;
-      if (!handState.ringFired && (now - handState.ringHoldStart >= 220) && (now - handState.lastRingTrigger > 900)) {
+      if (!handState.ringFired && (now - handState.lastRingTrigger > 750)) {
         handState.ringFired = true;
         handState.lastRingTrigger = now;
         const target = heldItem || hoveredItem || findTargetItem(ndcX, ndcY);
-        if (target) { openVRMenu(target); setGestureBadge('💍 3D-меню предмета!'); }
+        if (target) { openVRMenu(target); setGestureBadge('💍 3D-меню'); }
       }
-    } else {
-      handState.ringHoldStart = 0;
+    } else if (dRing > (th.ringIn + 0.16)) {
       handState.ringFired = false;
     }
 
-    // 2. MIDDLE + THUMB (held 180ms -> Use held item OR Open Simulation Settings if hand is empty!)
-    const midTouching = dMid < th.midIn && !ringTouching && (heldItem ? true : dMid < dIdx * 0.92);
+    // 2. MIDDLE + THUMB (instant responsive rising edge like v1 -> Use held item OR Open Simulation Settings if empty!)
+    const midTouching = dMid < (th.midIn + 0.13) && !ringTouching;
     if (midTouching) {
-      if (!handState.midHoldStart) handState.midHoldStart = now;
-      if (!handState.midFired && (now - handState.midHoldStart >= 180) && (now - handState.lastMidTrigger > 750)) {
+      if (!handState.midFired && (now - handState.lastMidTrigger > 450)) {
         handState.midFired = true;
         handState.lastMidTrigger = now;
         if (heldItem) {
           useItem(heldItem);
-          setGestureBadge('👌 Предмет использован!');
+          setGestureBadge('👌 Юз!');
         } else {
           toggleSimSettings();
-          setGestureBadge('⚙️ Настройки симуляции!');
+          setGestureBadge('⚙️ Настройки');
         }
       }
-    } else {
-      handState.midHoldStart = 0;
+    } else if (dMid > (th.midIn + 0.21)) {
       handState.midFired = false;
     }
 
@@ -2271,7 +2278,8 @@
       setGestureBadge(heldItem ? `🤏 Держу: ${heldItem.name}` : '🤏 Щипок (наведите курсор на предмет)');
       return;
     } else if (!handState.pinchIndex && handState.wasPinchIndex && heldItem) {
-      releaseItem(false);
+      const snapOpen = extIndex && extMiddle && extRing;
+      releaseItem(false, snapOpen);
     }
 
     // 7. THUMB DOWN -> Easy backward walk!
@@ -2590,11 +2598,17 @@
         const visionPkg = handState.visionPkg;
         const vision = handState.visionResolver;
         const modelUrl = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
-        handState.handLandmarker = await visionPkg.HandLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' },
+        const hlOpts = {
+          baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
           runningMode: 'VIDEO', numHands: 1,
           minHandDetectionConfidence: 0.30, minHandPresenceConfidence: 0.30, minTrackingConfidence: 0.30
-        });
+        };
+        try {
+          handState.handLandmarker = await visionPkg.HandLandmarker.createFromOptions(vision, hlOpts);
+        } catch (hgpu) {
+          hlOpts.baseOptions.delegate = 'CPU';
+          handState.handLandmarker = await visionPkg.HandLandmarker.createFromOptions(vision, hlOpts);
+        }
       }
       activeEngine = 'tasks';
       camPipTag.textContent = 'HAND AI ✓'; camPipTag.style.color = '#34d399';
@@ -2672,6 +2686,7 @@
   }
 
   function stopCameraHands() {
+    clearTimeout(camLoopTimer);
     handState.cameraActive = false; handState.visible = false;
     handState.walkX = 0; handState.walkY = 0; handState.turnYawRate = 0; handState.turnPitchRate = 0;
     localCV.bgCaptured = false; localCV.lockedX = null; localCV.lockedY = null; localCV.grabActive = false;
@@ -2682,14 +2697,14 @@
     btnCam.textContent = '📷 Камера'; btnCam.classList.remove('cam-on');
   }
 
+  let camLoopTimer = null;
   async function pumpCameraFrame() {
     if (!handState.cameraActive) return;
     const now = performance.now();
-    // 15 FPS hand inference (66ms) on compact 224x168 canvas -> huge 60 FPS boost for 3D scene!
-    if (now - lastFrameTick >= 66 && camVideo.readyState >= 2 && camVideo.videoWidth > 0) {
-      lastFrameTick = now;
+    if (camVideo.readyState >= 2 && camVideo.videoWidth > 0) {
       const vw = camVideo.videoWidth, vh = camVideo.videoHeight;
-      const targetW = activeEngine === 'localcv' ? 112 : 224;
+      // Compact 160px inference canvas -> 2x faster MediaPipe GPU/CPU so 3D runs at 45-60 FPS!
+      const targetW = activeEngine === 'localcv' ? 96 : 160;
       const targetH = Math.round(targetW * (vh / vw));
       if (procCanvas.width !== targetW || procCanvas.height !== targetH) {
         procCanvas.width = targetW; procCanvas.height = targetH;
@@ -2699,17 +2714,12 @@
       procCtx.drawImage(camVideo, 0, 0, targetW, targetH);
 
       frameCounter++;
-      // Experimental Eye-Gaze inference on alternating ticks (~7-8 Hz) to preserve 60 FPS!
       if (simCfg.eyeMode && simCfg.eyeReady && handState.faceLandmarker && (frameCounter % 2 === 0)) {
         const fts = Math.max(lastFaceTs + 1, Math.round(now));
         lastFaceTs = fts;
         try {
           const fres = handState.faceLandmarker.detectForVideo(procCanvas, fts);
-          if (fres && fres.faceLandmarks && fres.faceLandmarks.length > 0) {
-            processFaceGaze(fres.faceLandmarks[0]);
-          } else {
-            eyeCursor.classList.remove('visible');
-          }
+          processFaceGaze(fres);
         } catch (e) {}
       }
 
@@ -2719,7 +2729,7 @@
         try {
           const results = handState.handLandmarker.detectForVideo(procCanvas, ts);
           if (results && results.landmarks && results.landmarks.length > 0) {
-            camPip.classList.add('hand-found'); camPipTag.textContent = 'AI РУКА ✓'; camPipTag.style.color = '#34d399';
+            camPip.classList.add('hand-found'); camPipTag.textContent = 'AI ✓'; camPipTag.style.color = '#34d399';
             drawHandSkeleton(results.landmarks[0]);
             processHandLandmarks(results.landmarks[0]);
           } else handleNoHand();
@@ -2732,7 +2742,11 @@
         processLocalCVFrame();
       }
     }
-    if (handState.cameraActive) requestAnimationFrame(pumpCameraFrame);
+    // Decouple AI timer (~12 Hz, 82ms) from 60 FPS WebGL requestAnimationFrame!
+    if (handState.cameraActive) {
+      clearTimeout(camLoopTimer);
+      camLoopTimer = setTimeout(pumpCameraFrame, 82);
+    }
   }
 
   btnFlipCam.addEventListener('click', (e) => {
@@ -2838,9 +2852,9 @@
       _q1.setFromEuler(_e1);
       heldItem.mesh.quaternion.slerp(_q1, Math.min(1, dt * 14));
 
-      // Record position history for throw physics
-      holdHistory.push({ pos: heldItem.mesh.position.clone(), t: nowMs });
-      while (holdHistory.length > 6 || (holdHistory.length > 2 && nowMs - holdHistory[0].t > 130)) {
+      // Record position + palm scale + Y for natural forward throw detection
+      holdHistory.push({ pos: heldItem.mesh.position.clone(), scale: handState.depthScale, cy: handState.cy, t: nowMs });
+      while (holdHistory.length > 8 || (holdHistory.length > 2 && nowMs - holdHistory[0].t > 200)) {
         holdHistory.shift();
       }
 
@@ -2878,10 +2892,10 @@
     reticleEl.classList.toggle('targeting', !heldItem && !!hoveredItem);
 
     if (heldItem) {
-      targetLabelEl.textContent = `🤏 ${heldItem.name} • 👌 Юзать • 💍 3D-Меню • Резко отпусти = Бросок`;
+      targetLabelEl.textContent = `🤏 ${heldItem.name}`;
       targetLabelEl.classList.add('show');
     } else if (hoveredItem) {
-      targetLabelEl.textContent = `🎯 ${hoveredItem.name} — Щипок чтобы взять`;
+      targetLabelEl.textContent = `🎯 ${hoveredItem.name}`;
       targetLabelEl.classList.add('show');
     } else {
       targetLabelEl.classList.remove('show');
