@@ -373,6 +373,77 @@
     background: rgba(30, 41, 59, 0.75); color: #e2e8f0; font-size: 12.5px; font-weight: 600; cursor: pointer;
   }
 
+  /* Experimental Eye-Gaze Cursor (Apple Vision Pro style) */
+  #eye-cursor {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 30px;
+    height: 30px;
+    margin-left: -15px;
+    margin-top: -15px;
+    border-radius: 50%;
+    border: 2px solid #c084fc;
+    background: radial-gradient(circle, rgba(192, 132, 252, 0.35), transparent 70%);
+    box-shadow: 0 0 16px rgba(192, 132, 252, 0.6);
+    z-index: 59;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+  #eye-cursor.visible { opacity: 1; }
+  #eye-cursor::after {
+    content: "👁";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 11px;
+  }
+
+  /* Simulation Settings Panel (opened by Middle+Thumb when hands empty, or ⚙️ button) */
+  #sim-settings {
+    position: fixed;
+    left: 50%;
+    top: 52%;
+    transform: translate(-50%, -50%) scale(0.95);
+    width: min(360px, calc(100vw - 24px));
+    max-height: 78dvh;
+    overflow-y: auto;
+    background: var(--panel-strong);
+    border: 1.5px solid rgba(168, 85, 247, 0.55);
+    border-radius: 20px;
+    padding: 16px;
+    z-index: 45;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 20px 55px rgba(0, 0, 0, 0.7);
+    display: none;
+  }
+  #sim-settings.open { display: block; transform: translate(-50%, -50%) scale(1); }
+  .sim-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px; padding-bottom: 10px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  }
+  .sim-head h2 { margin: 0; font-size: 15px; color: #fff; }
+  .sim-close {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: rgba(248, 113, 113, 0.18); border: 1px solid rgba(248, 113, 113, 0.45);
+    color: #fecaca; font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .sim-row { margin-bottom: 10px; }
+  .sim-lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .sim-btn {
+    width: 100%; padding: 10px 10px; border-radius: 11px;
+    background: rgba(30, 41, 59, 0.88); border: 1px solid rgba(148, 163, 184, 0.28);
+    color: #f8fafc; font-size: 12px; font-weight: 600; cursor: pointer; text-align: center;
+    transition: all 0.14s ease;
+  }
+  .sim-btn.on { background: rgba(168, 85, 247, 0.3); border-color: #c084fc; }
+  .sim-btn.air-hover, .sim-close.air-hover { border-color: var(--ok); background: rgba(52, 211, 153, 0.35); transform: scale(1.03); }
+  .sim-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
   #toast {
     position: fixed;
     bottom: max(158px, calc(env(safe-area-inset-bottom) + 150px));
@@ -395,6 +466,7 @@
 <div id="visor-overlay"></div>
 <div id="reticle"></div>
 
+<div id="eye-cursor"></div>
 <div id="air-cursor">
   <svg viewBox="0 0 40 40">
     <circle class="ring-bg" cx="20" cy="20" r="16"></circle>
@@ -413,6 +485,7 @@
   <div class="top-group">
     <span id="fps-pill">60 FPS</span>
     <button id="btn-sound" class="glass-btn active" type="button">🔊</button>
+    <button id="btn-sim-cfg" class="glass-btn" type="button" title="Настройки симуляции">⚙️</button>
     <button id="btn-visor" class="glass-btn active" type="button">🥽</button>
     <button id="btn-fs" class="glass-btn" type="button">⛶</button>
   </div>
@@ -482,6 +555,52 @@
       <button id="start-with-cam" class="cta-primary" type="button">📷 Запустить с камерой (Полный экран)</button>
       <button id="start-touch-only" class="cta-secondary" type="button">📱 Запустить без камеры (Джойстик + Сенсор)</button>
     </div>
+  </div>
+</div>
+
+<!-- Simulation Settings Menu (Middle+Thumb when not holding an item) -->
+<div id="sim-settings" role="dialog" aria-label="Настройки симуляции">
+  <div class="sim-head">
+    <h2>⚙️ Настройки симуляции</h2>
+    <button id="btn-sim-close" class="sim-close" type="button">✕</button>
+  </div>
+  <div class="sim-row">
+    <div class="sim-lbl"><span>Экспериментально</span><span id="eye-status-lbl">ВЫКЛ</span></div>
+    <div class="menu-grid-2">
+      <button id="btn-toggle-eye" class="sim-btn" type="button">👁️ Выбор глазами: ВЫКЛ</button>
+      <button id="btn-cal-eye" class="sim-btn" type="button">🎯 Центр взгляда</button>
+    </div>
+  </div>
+  <div class="sim-row">
+    <div class="sim-lbl"><span>Трекер камеры</span></div>
+    <div class="menu-grid-2">
+      <button id="sim-mode-ai" class="sim-btn on" type="button">🧠 Hand AI (21 т.)</button>
+      <button id="sim-mode-cv" class="sim-btn" type="button">⚡ Локальный CV</button>
+    </div>
+  </div>
+  <div class="sim-row">
+    <div class="sim-lbl"><span>Строгость щипка (от случайных срабатываний)</span></div>
+    <div class="sim-grid-3">
+      <button id="pinch-soft" class="sim-btn" type="button">Мягкий</button>
+      <button id="pinch-mid" class="sim-btn" type="button">Средний</button>
+      <button id="pinch-strict" class="sim-btn on" type="button">Строгий</button>
+    </div>
+  </div>
+  <div class="sim-row">
+    <div class="sim-lbl"><span>Скорость поворота камеры</span><span id="turn-spd-lbl">1.4×</span></div>
+    <div class="menu-grid-2">
+      <button id="btn-turn-slow" class="sim-btn" type="button">🐢 Медленнее</button>
+      <button id="btn-turn-fast" class="sim-btn" type="button">⚡ Быстрее</button>
+    </div>
+  </div>
+  <div class="sim-row">
+    <div class="menu-grid-2">
+      <button id="btn-clear-paint" class="sim-btn" type="button">🧹 Стереть краску</button>
+      <button id="btn-reset-all" class="sim-btn" type="button">↺ Сбросить всё</button>
+    </div>
+  </div>
+  <div class="menu-tip">
+    💡 Открывается жестом <b>Средний + Большой палец</b> (когда рука пустая). Нажимайте тапом или курсором руки/глаз!
   </div>
 </div>
 
@@ -1675,11 +1794,117 @@
   const airCursor = document.getElementById('air-cursor');
   const airRingFill = document.getElementById('air-ring-fill');
 
+  const eyeCursor = document.getElementById('eye-cursor');
+  const simSettingsEl = document.getElementById('sim-settings');
+  const btnSimCfg = document.getElementById('btn-sim-cfg');
+  const btnToggleEye = document.getElementById('btn-toggle-eye');
+  const eyeStatusLbl = document.getElementById('eye-status-lbl');
+  const simModeAi = document.getElementById('sim-mode-ai');
+  const simModeCv = document.getElementById('sim-mode-cv');
+  const turnSpdLbl = document.getElementById('turn-spd-lbl');
+
+  // Simulation settings state
+  const simCfg = {
+    eyeMode: false,
+    eyeReady: false,
+    eyeX: 0.5,
+    eyeY: 0.5,
+    eyeOffsetX: 0,
+    eyeOffsetY: 0,
+    rawEyeX: 0.5,
+    rawEyeY: 0.5,
+    pinchPreset: 'strict', // 'soft' | 'mid' | 'strict'
+    turnSpeed: 1.4
+  };
+
+  function getPinchThresholds() {
+    if (simCfg.pinchPreset === 'soft') return { idxIn: 0.34, idxOut: 0.44, midIn: 0.30, ringIn: 0.30 };
+    if (simCfg.pinchPreset === 'mid') return { idxIn: 0.28, idxOut: 0.37, midIn: 0.25, ringIn: 0.25 };
+    return { idxIn: 0.23, idxOut: 0.32, midIn: 0.21, ringIn: 0.21 }; // strict: prevents accidental grabs/triggers!
+  }
+
+  function openSimSettings() {
+    closeVRMenu();
+    simSettingsEl.classList.add('open');
+    sfx.menu();
+    showToast('⚙️ Настройки симуляции открыты', 1400);
+  }
+  function closeSimSettings() {
+    simSettingsEl.classList.remove('open');
+  }
+  function toggleSimSettings() {
+    if (simSettingsEl.classList.contains('open')) { sfx.click(); closeSimSettings(); }
+    else openSimSettings();
+  }
+
+  btnSimCfg.addEventListener('click', () => { ensureAudio(); toggleSimSettings(); });
+  document.getElementById('btn-sim-close').addEventListener('click', () => { sfx.click(); closeSimSettings(); });
+
+  function updatePinchPresetUI() {
+    document.getElementById('pinch-soft').classList.toggle('on', simCfg.pinchPreset === 'soft');
+    document.getElementById('pinch-mid').classList.toggle('on', simCfg.pinchPreset === 'mid');
+    document.getElementById('pinch-strict').classList.toggle('on', simCfg.pinchPreset === 'strict');
+  }
+  document.getElementById('pinch-soft').addEventListener('click', () => { simCfg.pinchPreset = 'soft'; updatePinchPresetUI(); sfx.click(); });
+  document.getElementById('pinch-mid').addEventListener('click', () => { simCfg.pinchPreset = 'mid'; updatePinchPresetUI(); sfx.click(); });
+  document.getElementById('pinch-strict').addEventListener('click', () => { simCfg.pinchPreset = 'strict'; updatePinchPresetUI(); sfx.click(); });
+
+  document.getElementById('btn-turn-slow').addEventListener('click', () => {
+    simCfg.turnSpeed = Math.max(0.6, +(simCfg.turnSpeed - 0.25).toFixed(2));
+    turnSpdLbl.textContent = simCfg.turnSpeed.toFixed(1) + '×'; sfx.click();
+  });
+  document.getElementById('btn-turn-fast').addEventListener('click', () => {
+    simCfg.turnSpeed = Math.min(2.6, +(simCfg.turnSpeed + 0.25).toFixed(2));
+    turnSpdLbl.textContent = simCfg.turnSpeed.toFixed(1) + '×'; sfx.click();
+  });
+  document.getElementById('btn-clear-paint').addEventListener('click', () => {
+    clearGroup(paintGroup); paintDrops = 0; sfx.click(); showToast('🧹 Краска стёрта');
+  });
+  document.getElementById('btn-reset-all').addEventListener('click', () => {
+    createInteractiveObjects(); sfx.warp(); showToast('↺ Все предметы на местах');
+  });
+
+  // Eye-gaze calibration & toggle
+  document.getElementById('btn-cal-eye').addEventListener('click', () => {
+    simCfg.eyeOffsetX = 0.5 - simCfg.rawEyeX;
+    simCfg.eyeOffsetY = 0.5 - simCfg.rawEyeY;
+    sfx.click();
+    showToast('🎯 Центр взгляда откалиброван!', 1800);
+  });
+
+  btnToggleEye.addEventListener('click', async () => {
+    ensureAudio(); sfx.click();
+    simCfg.eyeMode = !simCfg.eyeMode;
+    btnToggleEye.classList.toggle('on', simCfg.eyeMode);
+    btnToggleEye.textContent = simCfg.eyeMode ? '👁️ Выбор глазами: ВКЛ' : '👁️ Выбор глазами: ВЫКЛ';
+    if (!simCfg.eyeMode) {
+      eyeStatusLbl.textContent = 'ВЫКЛ';
+      eyeCursor.classList.remove('visible');
+      return;
+    }
+    eyeStatusLbl.textContent = 'ЗАГРУЗКА...';
+    const ok = await initFaceTracker();
+    if (ok) {
+      eyeStatusLbl.textContent = 'АКТИВЕН ✓';
+      showToast('👁️ Режим глаз включён! Смотрите на предмет и делайте щипок.', 2800);
+      if (!handState.cameraActive) startCameraHands();
+    } else {
+      simCfg.eyeMode = false;
+      btnToggleEye.classList.remove('on');
+      btnToggleEye.textContent = '👁️ Выбор глазами: ВЫКЛ';
+      eyeStatusLbl.textContent = 'НЕДОСТУПНО';
+      showToast('Трекер глаз недоступен здесь (работает на GitHub Pages / HTTPS).', 3200);
+    }
+  });
+
   const handState = {
     cameraActive: false,
     facingMode: 'user',
     stream: null,
+    visionPkg: null,
+    visionResolver: null,
     handLandmarker: null,
+    faceLandmarker: null,
     handsInstance: null,
     busy: false,
     visible: false,
@@ -1687,27 +1912,25 @@
     cy: 0.5,
     depthScale: 0.18,
     prevDepthScale: 0.18,
-    // Hand orientation for rotating held objects!
-    handPitch: 0,
-    handYaw: 0,
-    handRoll: 0,
-    // Pinch states
-    pinchIndex: false, pinchMiddle: false, pinchRing: false,
-    wasPinchIndex: false, wasPinchMiddle: false, wasPinchRing: false,
-    // Movement & Hold-to-Turn camera (0.65s dwell!)
+    handPitch: 0, handYaw: 0, handRoll: 0,
+    // Pinch states with hold-duration debounce (eliminates accidental triggers while moving!)
+    pinchIndex: false, wasPinchIndex: false,
+    midHoldStart: 0, midFired: false, lastMidTrigger: 0,
+    ringHoldStart: 0, ringFired: false, lastRingTrigger: 0,
+    // Movement & Hold-to-Turn camera (0.65s dwell)
     walkX: 0, walkY: 0,
-    turnDir: null, // 'left' | 'right' | 'up' | 'down' | null
-    turnHoldStart: 0,
-    turnYawRate: 0,
-    turnPitchRate: 0,
-    // 2D UI hover
+    turnDir: null, turnHoldStart: 0, turnYawRate: 0, turnPitchRate: 0,
+    isOpenPalmVisual: false,
+    // 2D UI hover (for Simulation Settings & top buttons)
     hoverEl: null, hoverStart: 0, lastAirClick: 0
   };
 
   let selectedMode = 'ai';
   let activeEngine = 'none';
   let lastDetectTs = 0;
+  let lastFaceTs = 0;
   let lastFrameTick = 0;
+  let frameCounter = 0;
 
   function setTrackerMode(mode) {
     selectedMode = mode;
@@ -1715,6 +1938,8 @@
     btnMode.textContent = isAi ? '🧠 Hand AI' : '⚡ Локальный';
     pickModeAi.classList.toggle('on', isAi);
     pickModeCv.classList.toggle('on', !isAi);
+    simModeAi.classList.toggle('on', isAi);
+    simModeCv.classList.toggle('on', !isAi);
     modeDesc.innerHTML = isAi
       ? '<b>Hand AI:</b> точные 21 точка пальцев + вращение предметов кистью + броски + 3D-лазер меню. Отлично работает на GitHub Pages / HTTPS.'
       : '<b>Локальный трекер:</b> работает без интернета и моделей! ✊ Сжать — взять, ☝️ 1 палец — идти, ✌️ 2 — юзать, 🤟 3 — 3D-меню, ✋ ладонь у края (0.65с) — поворот.';
@@ -1722,9 +1947,12 @@
   }
   pickModeAi.addEventListener('click', () => { sfx.click(); setTrackerMode('ai'); });
   pickModeCv.addEventListener('click', () => { sfx.click(); setTrackerMode('localcv'); });
+  simModeAi.addEventListener('click', () => { sfx.click(); setTrackerMode('ai'); });
+  simModeCv.addEventListener('click', () => { sfx.click(); setTrackerMode('localcv'); });
   btnMode.addEventListener('click', () => { ensureAudio(); sfx.click(); setTrackerMode(selectedMode === 'ai' ? 'localcv' : 'ai'); });
 
   function dist2D(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function dist3D(a, b) { return Math.hypot(a.x - b.x, a.y - b.y, ((a.z || 0) - (b.z || 0)) * 0.7); }
   function isFingerExtended(lm, tipIdx, pipIdx, factor = 1.07) {
     return dist2D(lm[0], lm[tipIdx]) > dist2D(lm[0], lm[pipIdx]) * factor;
   }
@@ -1735,26 +1963,102 @@
   function getAirHoverTarget(x, y) {
     const el = document.elementFromPoint(x, y);
     if (!el) return null;
+    if (simSettingsEl.classList.contains('open')) {
+      return el.closest('#sim-settings button');
+    }
     return el.closest('.loc-pill, #top-bar button');
   }
   function clearAirHover() {
     if (handState.hoverEl) { handState.hoverEl.classList.remove('air-hover'); handState.hoverEl = null; }
-    airRingFill.style.strokeDashoffset = '100.53';
+    if (!vrMenu.hoveredBtn) airRingFill.style.strokeDashoffset = '100.53';
   }
 
-  // Hold-to-turn helper (0.65s dwell when open palm is held near edge!)
+  // Experimental Eye-Gaze tracker (MediaPipe FaceLandmarker iris + head orientation)
+  async function initFaceTracker() {
+    if (handState.faceLandmarker) { simCfg.eyeReady = true; return true; }
+    try {
+      if (!handState.visionPkg) {
+        handState.visionPkg = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+      }
+      if (!handState.visionResolver) {
+        handState.visionResolver = await handState.visionPkg.FilesetResolver.forVisionTasks(
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+        );
+      }
+      handState.faceLandmarker = await handState.visionPkg.FaceLandmarker.createFromOptions(handState.visionResolver, {
+        baseOptions: {
+          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+          delegate: 'CPU'
+        },
+        runningMode: 'VIDEO',
+        numFaces: 1,
+        outputFaceBlendshapes: false
+      });
+      simCfg.eyeReady = true;
+      return true;
+    } catch (e) {
+      simCfg.eyeReady = false;
+      return false;
+    }
+  }
+
+  function processFaceGaze(flm) {
+    if (!flm || flm.length < 474) {
+      eyeCursor.classList.remove('visible');
+      return;
+    }
+    // Left eye: outer 33, inner 133, top 159, bottom 145, iris 468
+    // Right eye: outer 263, inner 362, top 386, bottom 374, iris 473
+    const lW = Math.max(0.005, flm[133].x - flm[33].x);
+    const rW = Math.max(0.005, flm[263].x - flm[362].x);
+    const lRatioX = (flm[468].x - flm[33].x) / lW;
+    const rRatioX = (flm[473].x - flm[362].x) / rW;
+    const irisX = 1 - ((lRatioX + rRatioX) * 0.5); // mirrored front camera
+
+    const lH = Math.max(0.004, flm[145].y - flm[159].y);
+    const rH = Math.max(0.004, flm[374].y - flm[386].y);
+    const irisY = ((flm[468].y - flm[159].y) / lH + (flm[473].y - flm[386].y) / rH) * 0.5;
+
+    // Combine iris gaze + subtle head yaw/pitch (nose 1 relative to cheeks 234 & 454)
+    const faceMidX = (flm[234].x + flm[454].x) * 0.5;
+    const faceW = Math.max(0.05, flm[454].x - flm[234].x);
+    const headYaw = -((flm[1].x - faceMidX) / faceW);
+
+    const faceMidY = (flm[10].y + flm[152].y) * 0.5;
+    const faceH = Math.max(0.05, flm[152].y - flm[10].y);
+    const headPitch = (flm[1].y - faceMidY) / faceH;
+
+    simCfg.rawEyeX = Math.max(0.05, Math.min(0.95, 0.5 + (irisX - 0.5) * 2.4 + headYaw * 1.4));
+    simCfg.rawEyeY = Math.max(0.05, Math.min(0.95, 0.5 + (irisY - 0.45) * 2.0 + (headPitch - 0.05) * 1.5));
+
+    const targetX = Math.max(0.04, Math.min(0.96, simCfg.rawEyeX + simCfg.eyeOffsetX));
+    const targetY = Math.max(0.04, Math.min(0.96, simCfg.rawEyeY + simCfg.eyeOffsetY));
+
+    // Smooth with deadzone so eye cursor doesn't shake
+    if (Math.hypot(targetX - simCfg.eyeX, targetY - simCfg.eyeY) > 0.015) {
+      simCfg.eyeX += (targetX - simCfg.eyeX) * 0.25;
+      simCfg.eyeY += (targetY - simCfg.eyeY) * 0.25;
+    }
+
+    eyeCursor.style.left = (simCfg.eyeX * window.innerWidth) + 'px';
+    eyeCursor.style.top = (simCfg.eyeY * window.innerHeight) + 'px';
+    eyeCursor.classList.add('visible');
+  }
+
+  // Hold-to-turn helper (0.65s dwell when open palm is in outer edge zone!)
   function updateHoldToTurn(isOpenPalm, px, py, now) {
-    if (!isOpenPalm || heldItem || vrMenu.open) {
+    handState.isOpenPalmVisual = isOpenPalm && !heldItem && !vrMenu.open && !simSettingsEl.classList.contains('open');
+    if (!handState.isOpenPalmVisual) {
       handState.turnDir = null;
       handState.turnYawRate = 0;
       handState.turnPitchRate = 0;
       return false;
     }
     let dir = null;
-    if (px < 0.30) dir = 'left';
-    else if (px > 0.70) dir = 'right';
-    else if (py < 0.28) dir = 'up';
-    else if (py > 0.72) dir = 'down';
+    if (px < 0.34) dir = 'left';
+    else if (px > 0.66) dir = 'right';
+    else if (py < 0.32) dir = 'up';
+    else if (py > 0.68) dir = 'down';
 
     if (!dir) {
       handState.turnDir = null;
@@ -1779,14 +2083,15 @@
       handState.turnYawRate = 0;
       handState.turnPitchRate = 0;
     } else {
-      handState.turnYawRate = dir === 'left' ? 1.35 : (dir === 'right' ? -1.35 : 0);
-      handState.turnPitchRate = dir === 'up' ? 0.95 : (dir === 'down' ? -0.95 : 0);
+      const spd = simCfg.turnSpeed;
+      handState.turnYawRate = dir === 'left' ? spd : (dir === 'right' ? -spd : 0);
+      handState.turnPitchRate = dir === 'up' ? spd * 0.7 : (dir === 'down' ? -spd * 0.7 : 0);
       setGestureBadge(`🔄 Поворачиваю: ${labels[dir]}`);
     }
     return true;
   }
 
-  // Handle 3D VR Menu Laser & Dwell Click from hand cursor
+  // Handle 3D VR Menu Laser & Dwell/Pinch Click
   function updateVRMenuFromHand(ndcX, ndcY, now, pinchTriggered) {
     if (!vrMenu.open || heldItem) {
       handLaser.visible = false;
@@ -1794,7 +2099,6 @@
       return false;
     }
     const hit = raycastVRMenu(ndcX, ndcY);
-    // Draw 3D laser from virtual hand origin to menu
     const origin = _v1.set(0.22, -0.24, -0.35).applyMatrix4(camera.matrixWorld);
     const targetPt = hit
       ? hit.point
@@ -1805,16 +2109,12 @@
     handLaser.geometry.attributes.position.needsUpdate = true;
     handLaser.visible = true;
 
-    // Pop hovered 3D button forward
     vrMenu.buttons.forEach(b => {
       b.mesh.position.z = (hit && hit.btn === b) ? b.baseZ + 0.032 : b.baseZ;
     });
 
     if (hit) {
-      if (vrMenu.hoveredBtn !== hit.btn) {
-        vrMenu.hoveredBtn = hit.btn;
-        vrMenu.hoverStart = now;
-      }
+      if (vrMenu.hoveredBtn !== hit.btn) { vrMenu.hoveredBtn = hit.btn; vrMenu.hoverStart = now; }
       const progress = Math.min(1, (now - vrMenu.hoverStart) / 650);
       airRingFill.style.strokeDashoffset = (100.53 * (1 - progress)).toFixed(1);
       if ((progress >= 1 || pinchTriggered) && (now - vrMenu.lastClick > 550)) {
@@ -1831,6 +2131,30 @@
     }
   }
 
+  // Handle 2D Simulation Settings / Top Bar Air-Cursor Click
+  function update2DUIHover(screenX, screenY, now, pinchTriggered) {
+    const hoveredBtn = getAirHoverTarget(screenX, screenY);
+    if (hoveredBtn && !heldItem) {
+      if (handState.hoverEl !== hoveredBtn) {
+        clearAirHover();
+        handState.hoverEl = hoveredBtn;
+        handState.hoverStart = now;
+        hoveredBtn.classList.add('air-hover');
+      }
+      const progress = Math.min(1, (now - handState.hoverStart) / 680);
+      airRingFill.style.strokeDashoffset = (100.53 * (1 - progress)).toFixed(1);
+      if ((progress >= 1 || pinchTriggered) && (now - handState.lastAirClick > 580)) {
+        handState.lastAirClick = now;
+        handState.hoverStart = now + 220;
+        hoveredBtn.click();
+        setGestureBadge('👆 Нажатие по камере!');
+      }
+      return true;
+    }
+    clearAirHover();
+    return false;
+  }
+
   function processHandLandmarks(lm) {
     const now = performance.now();
     handState.visible = true;
@@ -1840,95 +2164,129 @@
     handState.depthScale = handState.depthScale * 0.7 + palmSize * 0.3;
 
     const rawX = mapX(lm[8].x), rawY = lm[8].y;
-    handState.cx = handState.cx * 0.6 + rawX * 0.4;
-    handState.cy = handState.cy * 0.6 + rawY * 0.4;
+    handState.cx = handState.cx * 0.62 + rawX * 0.38;
+    handState.cy = handState.cy * 0.62 + rawY * 0.38;
 
-    // Compute hand orientation (wrist 0 -> middle MCP 9, and index MCP 5 -> pinky MCP 17)
+    // Hand orientation for rotating held objects
     const dirX = mapX(lm[9].x) - mapX(lm[0].x);
-    const dirY = lm[9].y - lm[0].y; // negative = pointing up, positive = pointing down
+    const dirY = lm[9].y - lm[0].y;
     const rollX = mapX(lm[17].x) - mapX(lm[5].x);
     const rollY = lm[17].y - lm[5].y;
-    const targetPitch = Math.max(-1.3, Math.min(1.3, -(dirY + 0.12) * 3.2));
-    const targetYaw = Math.max(-1.2, Math.min(1.2, -dirX * 3.0));
-    const targetRoll = Math.atan2(rollY, rollX);
-    handState.handPitch += (targetPitch - handState.handPitch) * 0.35;
-    handState.handYaw += (targetYaw - handState.handYaw) * 0.35;
-    handState.handRoll += (targetRoll - handState.handRoll) * 0.25;
+    handState.handPitch += (Math.max(-1.3, Math.min(1.3, -(dirY + 0.12) * 3.2)) - handState.handPitch) * 0.35;
+    handState.handYaw += (Math.max(-1.2, Math.min(1.2, -dirX * 3.0)) - handState.handYaw) * 0.35;
+    handState.handRoll += (Math.atan2(rollY, rollX) - handState.handRoll) * 0.25;
 
-    const dThumbIndex = dist2D(lm[4], lm[8]) / palmSize;
-    const dThumbMiddle = dist2D(lm[4], lm[12]) / palmSize;
-    const dThumbRing = dist2D(lm[4], lm[16]) / palmSize;
+    // Strict 3D-aware pinch distances (prevents accidental grabs & triggers when moving hand!)
+    const th = getPinchThresholds();
+    const dIdx = dist3D(lm[4], lm[8]) / palmSize;
+    const dMid = dist3D(lm[4], lm[12]) / palmSize;
+    const dRing = dist3D(lm[4], lm[16]) / palmSize;
 
     handState.wasPinchIndex = handState.pinchIndex;
-    handState.wasPinchMiddle = handState.pinchMiddle;
-    handState.wasPinchRing = handState.pinchRing;
-
-    handState.pinchIndex = handState.pinchIndex ? dThumbIndex < 0.50 : dThumbIndex < 0.39;
-    handState.pinchMiddle = handState.pinchMiddle ? dThumbMiddle < 0.48 : dThumbMiddle < 0.37;
-    handState.pinchRing = handState.pinchRing ? dThumbRing < 0.50 : dThumbRing < 0.39;
+    handState.pinchIndex = handState.pinchIndex ? (dIdx < th.idxOut) : (dIdx < th.idxIn);
 
     const extIndex = isFingerExtended(lm, 8, 6, 1.05);
-    const extMiddle = isFingerExtended(lm, 12, 10, 1.10);
-    const extRing = isFingerExtended(lm, 16, 14, 1.10);
-    const extPinky = isFingerExtended(lm, 20, 18, 1.10);
+    const extMiddle = isFingerExtended(lm, 12, 10, 1.08);
+    const extRing = isFingerExtended(lm, 16, 14, 1.08);
+    const extPinky = isFingerExtended(lm, 20, 18, 1.08);
 
-    const screenX = Math.max(12, Math.min(window.innerWidth - 12, handState.cx * window.innerWidth));
-    const screenY = Math.max(12, Math.min(window.innerHeight - 12, handState.cy * window.innerHeight));
-    const ndcX = handState.cx * 2 - 1;
-    const ndcY = -(handState.cy * 2 - 1);
+    // Active pointer coords: Eye-Gaze when enabled & ready, otherwise Hand Air-Cursor!
+    const useEyePtr = simCfg.eyeMode && simCfg.eyeReady;
+    const ptrX = useEyePtr ? simCfg.eyeX : handState.cx;
+    const ptrY = useEyePtr ? simCfg.eyeY : handState.cy;
+    const screenX = Math.max(12, Math.min(window.innerWidth - 12, ptrX * window.innerWidth));
+    const screenY = Math.max(12, Math.min(window.innerHeight - 12, ptrY * window.innerHeight));
+    const ndcX = ptrX * 2 - 1;
+    const ndcY = -(ptrY * 2 - 1);
 
-    airCursor.style.left = screenX + 'px';
-    airCursor.style.top = screenY + 'px';
-    airCursor.classList.toggle('visible', vrMenu.open || !!heldItem);
+    // ALWAYS show hand Air-Cursor when hand is visible (fixes cursor disappearing when aiming at objects!)
+    airCursor.style.left = (handState.cx * window.innerWidth) + 'px';
+    airCursor.style.top = (handState.cy * window.innerHeight) + 'px';
+    airCursor.classList.add('visible');
     airCursor.classList.toggle('pinch', handState.pinchIndex);
 
-    // 1. RING + THUMB -> Open 3D Spatial VR Menu!
-    if (handState.pinchRing && !handState.wasPinchRing) {
-      const target = heldItem || hoveredItem || findTargetItem(ndcX, ndcY);
-      if (target) { openVRMenu(target); setGestureBadge('💍 3D-меню открыто!'); }
+    // 1. RING + THUMB (held 220ms, clearly touching ring tip -> Open 3D Object VR Menu)
+    const ringTouching = dRing < th.ringIn && dRing < dMid * 0.95;
+    if (ringTouching) {
+      if (!handState.ringHoldStart) handState.ringHoldStart = now;
+      if (!handState.ringFired && (now - handState.ringHoldStart >= 220) && (now - handState.lastRingTrigger > 900)) {
+        handState.ringFired = true;
+        handState.lastRingTrigger = now;
+        const target = heldItem || hoveredItem || findTargetItem(ndcX, ndcY);
+        if (target) { openVRMenu(target); setGestureBadge('💍 3D-меню предмета!'); }
+      }
+    } else {
+      handState.ringHoldStart = 0;
+      handState.ringFired = false;
     }
 
-    // 2. MIDDLE + THUMB -> Use object!
-    if (handState.pinchMiddle && !handState.wasPinchMiddle && !handState.pinchRing) {
-      const target = heldItem || hoveredItem || findTargetItem(ndcX, ndcY);
-      if (target) { useItem(target); setGestureBadge('👌 Использовано!'); }
+    // 2. MIDDLE + THUMB (held 180ms -> Use held item OR Open Simulation Settings if hand is empty!)
+    const midTouching = dMid < th.midIn && !ringTouching && (heldItem ? true : dMid < dIdx * 0.92);
+    if (midTouching) {
+      if (!handState.midHoldStart) handState.midHoldStart = now;
+      if (!handState.midFired && (now - handState.midHoldStart >= 180) && (now - handState.lastMidTrigger > 750)) {
+        handState.midFired = true;
+        handState.lastMidTrigger = now;
+        if (heldItem) {
+          useItem(heldItem);
+          setGestureBadge('👌 Предмет использован!');
+        } else {
+          toggleSimSettings();
+          setGestureBadge('⚙️ Настройки симуляции!');
+        }
+      }
+    } else {
+      handState.midHoldStart = 0;
+      handState.midFired = false;
     }
 
-    // 3. 3D VR Menu interaction (takes priority when menu open & not holding item)
     const pinchJustStarted = handState.pinchIndex && !handState.wasPinchIndex;
-    const on3DMenu = updateVRMenuFromHand(ndcX, ndcY, now, pinchJustStarted);
-    if (on3DMenu) {
-      handState.walkX = 0; handState.walkY = 0;
-      handState.turnYawRate = 0; handState.turnPitchRate = 0;
+
+    // 3. Simulation Settings 2D Panel interaction
+    if (simSettingsEl.classList.contains('open')) {
+      handState.walkX = 0; handState.walkY = 0; handState.turnYawRate = 0; handState.turnPitchRate = 0;
+      update2DUIHover(screenX, screenY, now, pinchJustStarted);
       return;
     }
 
-    // 4. THUMB + INDEX PINCH -> Grab, Rotate & Throw object
+    // 4. 3D VR Menu Laser interaction
+    if (updateVRMenuFromHand(ndcX, ndcY, now, pinchJustStarted)) {
+      handState.walkX = 0; handState.walkY = 0; handState.turnYawRate = 0; handState.turnPitchRate = 0;
+      return;
+    }
+
+    // 5. Top bar / location pill hover
+    if (update2DUIHover(screenX, screenY, now, pinchJustStarted)) {
+      return;
+    }
+
+    // 6. THUMB + INDEX PINCH -> Grab, Rotate & Throw object (aims with Hand Cursor OR Eye-Gaze!)
     if (handState.pinchIndex) {
       handState.turnDir = null; handState.turnYawRate = 0; handState.turnPitchRate = 0;
-      handState.walkX = 0; handState.walkY = 0;
+      handState.walkX = 0; handState.walkY = 0; handState.isOpenPalmVisual = false;
       if (!handState.wasPinchIndex && !heldItem) {
         const found = findTargetItem(ndcX, ndcY) || findTargetItem(0, 0);
         if (found) grabItem(found);
       }
-      setGestureBadge(heldItem ? `🤏 Держу: ${heldItem.name} (наклоняй / бросай!)` : '🤏 Щипок (наведите на предмет)');
+      setGestureBadge(heldItem ? `🤏 Держу: ${heldItem.name}` : '🤏 Щипок (наведите курсор на предмет)');
       return;
     } else if (!handState.pinchIndex && handState.wasPinchIndex && heldItem) {
       releaseItem(false);
     }
 
-    // 5. THUMB DOWN (easy backward walk!) OR 1 INDEX FINGER POINTING -> Walk
+    // 7. THUMB DOWN -> Easy backward walk!
     const thumbDown = !extIndex && !extMiddle && !extRing && !extPinky && (lm[4].y - lm[2].y > palmSize * 0.45);
     if (thumbDown) {
-      handState.turnDir = null; handState.turnYawRate = 0; handState.turnPitchRate = 0;
+      handState.turnDir = null; handState.turnYawRate = 0; handState.turnPitchRate = 0; handState.isOpenPalmVisual = false;
       handState.walkX = 0; handState.walkY = -1;
       setGestureBadge('👎 Иду назад');
       return;
     }
 
+    // 8. SINGLE INDEX FINGER -> Walk
     const onlyIndex = extIndex && !extMiddle && !extRing && !extPinky && !handState.pinchIndex;
     if (onlyIndex) {
-      handState.turnDir = null; handState.turnYawRate = 0; handState.turnPitchRate = 0;
+      handState.turnDir = null; handState.turnYawRate = 0; handState.turnPitchRate = 0; handState.isOpenPalmVisual = false;
       const vx = mapX(lm[8].x) - mapX(lm[5].x);
       const vy = lm[8].y - lm[5].y;
       if (Math.hypot(vx, vy) > 0.03) {
@@ -1945,11 +2303,11 @@
       handState.walkX = 0; handState.walkY = 0;
     }
 
-    // 6. OPEN PALM AT EDGE (0.65s HOLD) -> Smooth Camera Rotation!
-    const openHand = extIndex && extMiddle && extRing && extPinky;
+    // 9. OPEN PALM (3+ fingers extended, not pinching) AT EDGE -> Hold 0.65s to smoothly rotate camera!
+    const openHand = extIndex && extMiddle && extRing;
     const palmX = mapX(lm[9].x), palmY = lm[9].y;
     if (!updateHoldToTurn(openHand, palmX, palmY, now)) {
-      setGestureBadge('✊ Рука в кадре');
+      setGestureBadge('✊ Рука в кадре (наведите курсор или покажите жест)');
     }
   }
 
@@ -1998,6 +2356,15 @@
       camCtx.fillStyle = tips.includes(idx) ? '#34d399' : '#f8fafc';
       camCtx.beginPath(); camCtx.arc(p.x * camCanvas.width, p.y * camCanvas.height, tips.includes(idx) ? 4 : 2.2, 0, Math.PI * 2); camCtx.fill();
     });
+    // Draw subtle edge turn-zones when open palm is active so user sees exact turn borders!
+    if (handState.isOpenPalmVisual) {
+      const cw = camCanvas.width, ch = camCanvas.height;
+      camCtx.strokeStyle = handState.turnDir ? 'rgba(52, 211, 153, 0.7)' : 'rgba(56, 189, 248, 0.38)';
+      camCtx.lineWidth = 1.5;
+      camCtx.setLineDash([4, 4]);
+      camCtx.strokeRect(cw * 0.34, ch * 0.32, cw * 0.32, ch * 0.36);
+      camCtx.setLineDash([]);
+    }
   }
 
   function handleNoHand(msg = '🔍 Покажите руку в кадре') {
@@ -2156,7 +2523,11 @@
     const screenY = Math.max(12, Math.min(window.innerHeight - 12, handState.cy * window.innerHeight));
     const ndcX = handState.cx * 2 - 1, ndcY = -(handState.cy * 2 - 1);
     airCursor.style.left = screenX + 'px'; airCursor.style.top = screenY + 'px';
-    airCursor.classList.toggle('visible', vrMenu.open || !!heldItem);
+    airCursor.classList.add('visible');
+    if (simSettingsEl.classList.contains('open')) {
+      update2DUIHover(screenX, screenY, now, false);
+      return;
+    }
 
     if (updateVRMenuFromHand(ndcX, ndcY, now, false)) {
       handState.walkX = 0; handState.walkY = 0; handState.turnYawRate = 0; handState.turnPitchRate = 0;
@@ -2214,8 +2585,10 @@
     let errText = '';
     try {
       if (!handState.handLandmarker) {
-        const visionPkg = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
-        const vision = await visionPkg.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+        if (!handState.visionPkg) handState.visionPkg = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+        if (!handState.visionResolver) handState.visionResolver = await handState.visionPkg.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+        const visionPkg = handState.visionPkg;
+        const vision = handState.visionResolver;
         const modelUrl = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
         handState.handLandmarker = await visionPkg.HandLandmarker.createFromOptions(vision, {
           baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' },
@@ -2324,6 +2697,21 @@
         localCV.bgCaptured = false;
       }
       procCtx.drawImage(camVideo, 0, 0, targetW, targetH);
+
+      frameCounter++;
+      // Experimental Eye-Gaze inference on alternating ticks (~7-8 Hz) to preserve 60 FPS!
+      if (simCfg.eyeMode && simCfg.eyeReady && handState.faceLandmarker && (frameCounter % 2 === 0)) {
+        const fts = Math.max(lastFaceTs + 1, Math.round(now));
+        lastFaceTs = fts;
+        try {
+          const fres = handState.faceLandmarker.detectForVideo(procCanvas, fts);
+          if (fres && fres.faceLandmarks && fres.faceLandmarks.length > 0) {
+            processFaceGaze(fres.faceLandmarks[0]);
+          } else {
+            eyeCursor.classList.remove('visible');
+          }
+        } catch (e) {}
+      }
 
       if (activeEngine === 'tasks' && handState.handLandmarker) {
         const ts = Math.max(lastDetectTs + 1, Math.round(now));
@@ -2476,8 +2864,16 @@
       }
     }
 
-    // Hover targeting
-    hoveredItem = heldItem || findTargetItem(0, 0);
+    // Hover targeting: uses Eye-Gaze cursor if enabled, or Hand Air-Cursor when visible, or center reticle!
+    if (heldItem) {
+      hoveredItem = heldItem;
+    } else if (simCfg.eyeMode && simCfg.eyeReady) {
+      hoveredItem = findTargetItem(simCfg.eyeX * 2 - 1, -(simCfg.eyeY * 2 - 1));
+    } else if (handState.cameraActive && handState.visible) {
+      hoveredItem = findTargetItem(handState.cx * 2 - 1, -(handState.cy * 2 - 1)) || findTargetItem(0, 0);
+    } else {
+      hoveredItem = findTargetItem(0, 0);
+    }
     reticleEl.classList.toggle('holding', !!heldItem);
     reticleEl.classList.toggle('targeting', !heldItem && !!hoveredItem);
 
