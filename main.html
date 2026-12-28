@@ -913,23 +913,32 @@
   handLaser.visible = false;
   scene.add(handLaser);
 
+  const maxAniso = (renderer && renderer.capabilities && renderer.capabilities.getMaxAnisotropy)
+    ? Math.min(8, renderer.capabilities.getMaxAnisotropy())
+    : 1;
+
   function makeButtonCanvas(label, bgHex, borderHex, textColor = '#ffffff') {
     const c = document.createElement('canvas');
-    c.width = 256; c.height = 84;
+    c.width = 768; c.height = 252;
     const g = c.getContext('2d');
     g.fillStyle = bgHex;
     g.beginPath();
-    g.roundRect ? g.roundRect(4, 4, 248, 76, 16) : g.fillRect(4, 4, 248, 76);
+    if (g.roundRect) g.roundRect(12, 12, 744, 228, 48);
+    else g.fillRect(12, 12, 744, 228);
     g.fill();
     g.strokeStyle = borderHex;
-    g.lineWidth = 4;
+    g.lineWidth = 10;
     g.stroke();
     g.fillStyle = textColor;
-    g.font = 'bold 28px -apple-system, sans-serif';
+    g.font = '700 74px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(label, 128, 43);
+    g.fillText(label, 384, 130);
     const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = maxAniso;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
     return { tex, canvas: c, ctx: g };
   }
 
@@ -949,13 +958,16 @@
     border.position.z = -0.004;
     vrMenuGroup.add(border, panel);
 
-    // Header canvas
+    // Ultra-crisp HD Header canvas (3x resolution)
     const hc = document.createElement('canvas');
-    hc.width = 512; hc.height = 96;
+    hc.width = 1536; hc.height = 288;
     const hctx = hc.getContext('2d');
     const htex = new THREE.CanvasTexture(hc);
+    htex.anisotropy = maxAniso;
+    htex.minFilter = THREE.LinearMipmapLinearFilter;
+    htex.magFilter = THREE.LinearFilter;
     const headerMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.1, 0.18),
+      new THREE.PlaneGeometry(1.14, 0.21),
       new THREE.MeshBasicMaterial({ map: htex, transparent: true })
     );
     headerMesh.position.set(0, 0.33, 0.01);
@@ -1049,15 +1061,15 @@
   function refreshVRMenuHeader() {
     if (!vrMenu.item || !vrMenu.headerCtx) return;
     const g = vrMenu.headerCtx;
-    g.clearRect(0, 0, 512, 96);
+    g.clearRect(0, 0, 1536, 288);
     g.fillStyle = '#ffffff';
-    g.font = 'bold 30px -apple-system, sans-serif';
+    g.font = '700 84px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
     g.textAlign = 'center';
-    g.fillText(`⚙️ ${vrMenu.item.name}`, 256, 36);
+    g.fillText(`⚙️ ${vrMenu.item.name}`, 768, 108);
     g.fillStyle = '#93c5fd';
-    g.font = '20px -apple-system, sans-serif';
+    g.font = '600 54px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif';
     const fl = vrMenu.item.floating ? 'Левитация: ВКЛ' : 'Физика: ВКЛ';
-    g.fillText(`Размер ${vrMenu.item.scale.toFixed(1)}× • Сила ${Math.round(vrMenu.item.power * 100)}% • ${fl}`, 256, 74);
+    g.fillText(`Размер ${vrMenu.item.scale.toFixed(1)}× • Сила ${Math.round(vrMenu.item.power * 100)}% • ${fl}`, 768, 218);
     vrMenu.headerTex.needsUpdate = true;
   }
 
@@ -1070,7 +1082,7 @@
     vrMenu.open = true;
     // Place 3D menu floating in world space 1.45m in front of player!
     const fwd = _v1.set(0, 0, -1).applyQuaternion(camera.quaternion);
-    vrMenuGroup.position.copy(camera.position).addScaledVector(fwd, 1.45);
+    vrMenuGroup.position.copy(camera.position).addScaledVector(fwd, 1.3);
     vrMenuGroup.position.y = Math.max(1.1, vrMenuGroup.position.y);
     vrMenuGroup.lookAt(camera.position);
     vrMenuGroup.visible = true;
@@ -1825,9 +1837,9 @@
   };
 
   function getPinchThresholds() {
-    if (simCfg.pinchPreset === 'soft') return { idxIn: 0.40, idxOut: 0.50, midIn: 0.30, ringIn: 0.30 };
-    if (simCfg.pinchPreset === 'mid') return { idxIn: 0.34, idxOut: 0.44, midIn: 0.26, ringIn: 0.26 };
-    return { idxIn: 0.28, idxOut: 0.38, midIn: 0.22, ringIn: 0.22 }; // strict
+    if (simCfg.pinchPreset === 'soft') return { idxIn: 0.42, idxOut: 0.52, midIn: 0.40, ringIn: 0.40 };
+    if (simCfg.pinchPreset === 'mid') return { idxIn: 0.36, idxOut: 0.46, midIn: 0.35, ringIn: 0.35 };
+    return { idxIn: 0.30, idxOut: 0.40, midIn: 0.29, ringIn: 0.29 }; // strict
   }
 
   function openSimSettings() {
@@ -2206,7 +2218,7 @@
       handState.ringFired = false;
     }
     handState.visible = true;
-    const handSettled = (now - handState.handEnteredAt) > 450;
+    const handSettled = (now - handState.handEnteredAt) > 250;
 
     const palmSize = Math.max(0.05, dist2D(lm[0], lm[9]));
     handState.prevDepthScale = handState.depthScale;
@@ -2260,11 +2272,11 @@
     airCursor.classList.add('visible');
     airCursor.classList.toggle('pinch', handState.pinchIndex);
 
-    // 1. RING + THUMB (only when clearly closer than Index & Middle, held 220ms after hand settled)
-    const ringTouching = handSettled && dRing < th.ringIn && dRing < dIdx * 0.78 && dRing < dMid * 0.84;
+    // 1. RING + THUMB -> Open 3D Object VR Menu (works reliably both while holding & pointing at object!)
+    const ringTouching = handSettled && dRing < th.ringIn && dRing <= dMid * 1.04 && (heldItem ? true : (!handState.pinchIndex && dRing < dIdx * 0.96));
     if (ringTouching) {
       if (!handState.ringHoldStart) handState.ringHoldStart = now;
-      if (!handState.ringFired && (now - handState.ringHoldStart >= 220) && (now - handState.lastRingTrigger > 950)) {
+      if (!handState.ringFired && (now - handState.ringHoldStart >= 95) && (now - handState.lastRingTrigger > 750)) {
         handState.ringFired = true;
         handState.lastRingTrigger = now;
         const target = heldItem || hoveredItem || findTargetItem(ndcX, ndcY);
@@ -2272,14 +2284,14 @@
       }
     } else {
       handState.ringHoldStart = 0;
-      if (dRing > th.ringIn + 0.12) handState.ringFired = false;
+      if (dRing > th.ringIn + 0.10) handState.ringFired = false;
     }
 
-    // 2. MIDDLE + THUMB (never fires during Index+Thumb grab! Clearly closest finger, held 180ms)
-    const midClearlyClosest = dMid < th.midIn && !ringTouching && dMid < dRing * 0.88 && (heldItem ? dMid < dIdx * 0.90 : (!handState.pinchIndex && dMid < dIdx * 0.76));
-    if (handSettled && midClearlyClosest) {
+    // 2. MIDDLE + THUMB -> Use held item (works even while pinching Index+Thumb!) OR Open Sim Settings when empty
+    const midTouching = handSettled && dMid < th.midIn && !ringTouching && dMid <= dRing * 1.06 && (heldItem ? true : (!handState.pinchIndex && dMid < dIdx * 0.98));
+    if (midTouching) {
       if (!handState.midHoldStart) handState.midHoldStart = now;
-      if (!handState.midFired && (now - handState.midHoldStart >= 180) && (now - handState.lastMidTrigger > 850)) {
+      if (!handState.midFired && (now - handState.midHoldStart >= 90) && (now - handState.lastMidTrigger > 550)) {
         handState.midFired = true;
         handState.lastMidTrigger = now;
         if (heldItem) {
@@ -2292,7 +2304,7 @@
       }
     } else {
       handState.midHoldStart = 0;
-      if (dMid > th.midIn + 0.12) handState.midFired = false;
+      if (dMid > th.midIn + 0.10) handState.midFired = false;
     }
 
     const pinchJustStarted = handState.pinchIndex && !handState.wasPinchIndex;
