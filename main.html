@@ -420,7 +420,25 @@
     box-shadow: 0 20px 55px rgba(0, 0, 0, 0.7);
     display: none;
   }
-  #sim-settings.open { display: block; transform: translate(-50%, -50%) scale(1); }
+  #sim-settings.open, #spawn-menu.open { display: block; transform: translate(-50%, -50%) scale(1); }
+  #spawn-menu {
+    position: fixed;
+    left: 50%;
+    top: 52%;
+    transform: translate(-50%, -50%) scale(0.95);
+    width: min(350px, calc(100vw - 24px));
+    max-height: 76dvh;
+    overflow-y: auto;
+    background: var(--panel-strong);
+    border: 1.5px solid rgba(52, 211, 153, 0.55);
+    border-radius: 20px;
+    padding: 16px;
+    z-index: 46;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 20px 55px rgba(0, 0, 0, 0.72);
+    display: none;
+  }
   .sim-head {
     display: flex; align-items: center; justify-content: space-between;
     margin-bottom: 12px; padding-bottom: 10px;
@@ -485,6 +503,7 @@
   <div class="top-group">
     <span id="fps-pill">60 FPS</span>
     <button id="btn-sound" class="glass-btn active" type="button">🔊</button>
+    <button id="btn-spawn-open" class="glass-btn" type="button" title="Меню спавна (Большой+Мизинец)">📦</button>
     <button id="btn-sim-cfg" class="glass-btn" type="button" title="Настройки симуляции">⚙️</button>
     <button id="btn-visor" class="glass-btn active" type="button">🥽</button>
     <button id="btn-fs" class="glass-btn" type="button">⛶</button>
@@ -605,6 +624,34 @@
   </div>
   <div class="menu-tip">
     💡 Открывается жестом <b>Средний + Большой палец</b> (когда рука пустая). Нажимайте тапом или курсором руки/глаз!
+  </div>
+</div>
+
+<!-- Object Spawner Menu (Thumb + Pinky or 📦 button) -->
+<div id="spawn-menu" role="dialog" aria-label="Меню спавна">
+  <div class="sim-head">
+    <h2>📦 Спавнер объектов</h2>
+    <button id="btn-spawn-close" class="sim-close" type="button">✕</button>
+  </div>
+  <div class="sim-row">
+    <div class="sim-lbl"><span>Выберите фигуру (✊ Кулак или тап)</span></div>
+    <div class="menu-grid-2">
+      <button class="sim-btn spawn-pick" data-shape="cube" type="button">📦 Куб</button>
+      <button class="sim-btn spawn-pick" data-shape="cylinder" type="button">🛢️ Цилиндр</button>
+      <button class="sim-btn spawn-pick" data-shape="sphere" type="button">⚽ Шар</button>
+      <button class="sim-btn spawn-pick" data-shape="pyramid" type="button">🔺 Пирамида</button>
+      <button class="sim-btn spawn-pick" data-shape="torus" type="button">🍩 Кольцо</button>
+      <button class="sim-btn spawn-pick" data-shape="bomb" type="button">💣 Бомба C4</button>
+    </div>
+  </div>
+  <div class="sim-row">
+    <div class="menu-grid-2">
+      <button id="btn-cancel-spawn" class="sim-btn" type="button">🚫 Отменить прицел</button>
+      <button id="btn-clear-spawned" class="sim-btn" type="button">🧹 Удалить спавн</button>
+    </div>
+  </div>
+  <div class="menu-tip">
+    💡 Наведитесь на место и сожмите <b>✊ Кулак</b> (или тапните по экрану), чтобы заспавнить объект!
   </div>
 </div>
 
@@ -912,6 +959,104 @@
   const handLaser = new THREE.Line(laserGeo, laserMat);
   handLaser.visible = false;
   scene.add(handLaser);
+
+  // Pistol Aim Trajectory Laser Line
+  const aimGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -10)]);
+  const aimMat = new THREE.LineDashedMaterial({ color: 0x38bdf8, dashSize: 0.22, gapSize: 0.12, transparent: true, opacity: 0.85 });
+  const pistolAimLine = new THREE.Line(aimGeo, aimMat);
+  pistolAimLine.visible = false;
+  scene.add(pistolAimLine);
+
+  // Object Spawner Ghost Preview
+  const spawner = {
+    activeShape: null,
+    ghostMesh: null,
+    ghostPos: new THREE.Vector3(0, 1.2, 0),
+    lastSpawnTime: 0
+  };
+  const spawnPalette = ['#38bdf8', '#f43f5e', '#34d399', '#fbbf24', '#a855f7', '#fb923c'];
+
+  function makeSpawnGeo(shape) {
+    if (shape === 'cube') return new THREE.BoxGeometry(0.36, 0.36, 0.36);
+    if (shape === 'cylinder') return new THREE.CylinderGeometry(0.17, 0.17, 0.42, 16);
+    if (shape === 'sphere') return new THREE.SphereGeometry(0.21, 16, 14);
+    if (shape === 'pyramid') return new THREE.ConeGeometry(0.24, 0.42, 4);
+    if (shape === 'torus') return new THREE.TorusGeometry(0.2, 0.075, 10, 22);
+    return new THREE.SphereGeometry(0.19, 14, 12);
+  }
+
+  function setSpawnPlacement(shape) {
+    if (spawner.ghostMesh) {
+      scene.remove(spawner.ghostMesh);
+      spawner.ghostMesh = null;
+    }
+    spawner.activeShape = shape;
+    if (!shape) return;
+    spawner.ghostMesh = new THREE.Mesh(
+      makeSpawnGeo(shape),
+      new THREE.MeshBasicMaterial({ color: 0x34d399, wireframe: true, transparent: true, opacity: 0.78 })
+    );
+    scene.add(spawner.ghostMesh);
+    showToast('✊ Сожмите кулак или тапните для спавна!', 1600);
+  }
+
+  function spawnObjectAt(shape, pos) {
+    if (!shape) return;
+    const colHex = shape === 'bomb' ? '#ef4444' : spawnPalette[Math.floor(Math.random() * spawnPalette.length)];
+    const col = new THREE.Color(colHex);
+    const root = new THREE.Group();
+    root.position.copy(pos);
+    const glowMat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.28, roughness: 0.35, metalness: 0.3 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.7 });
+    const subParts = {};
+
+    if (shape === 'bomb') {
+      const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), darkMat);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.07, 10), darkMat); cap.position.y = 0.19;
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), glowMat); led.position.set(0, 0.05, 0.165);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.182, 0.015, 8, 24), glowMat); band.rotation.x = Math.PI / 2;
+      root.add(sphere, cap, led, band);
+      subParts.led = led;
+    } else {
+      const body = new THREE.Mesh(makeSpawnGeo(shape), glowMat);
+      root.add(body);
+    }
+
+    const aura = new THREE.Mesh(
+      new THREE.SphereGeometry(0.36, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0 })
+    );
+    root.add(aura);
+
+    const names = { cube: 'Куб', cylinder: 'Цилиндр', sphere: 'Шар', pyramid: 'Пирамида', torus: 'Кольцо', bomb: 'Бомба C4' };
+    const item = {
+      id: 'sp_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+      name: names[shape] || 'Объект',
+      type: shape === 'bomb' ? 'bomb' : 'prop',
+      color: colHex,
+      pos: pos.clone(),
+      homePos: pos.clone(),
+      scale: 1.0,
+      power: 0.8,
+      active: false,
+      floating: false,
+      armed: false,
+      fuse: 0,
+      isSpawned: true,
+      mesh: root,
+      glowMat,
+      aura,
+      subParts,
+      vel: new THREE.Vector3(0, 0.8, 0),
+      angVel: new THREE.Vector3((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, 0),
+      floatPhase: Math.random() * Math.PI * 2
+    };
+    root.traverse(obj => { if (obj.isMesh) obj.userData.itemRef = item; });
+    interactGroup.add(root);
+    interactiveItems.push(item);
+    sfx.grab();
+    showToast(`✨ Заспавнен: ${item.name}`, 1000);
+  }
 
   const maxAniso = (renderer && renderer.capabilities && renderer.capabilities.getMaxAnisotropy)
     ? Math.min(8, renderer.capabilities.getMaxAnisotropy())
@@ -1549,18 +1694,40 @@
     }
     if (item.type === 'pistol') {
       sfx.gun();
-      // Recoil kick
-      item.mesh.rotation.x += 0.35;
+      item.mesh.rotation.x += 0.32;
       const muzzleDir = new THREE.Vector3(0, 0, -1).applyQuaternion(item.mesh.quaternion).normalize();
-      const startPos = item.mesh.position.clone().addScaledVector(muzzleDir, 0.32);
-      const bullet = new THREE.Mesh(
-        new THREE.SphereGeometry(0.045, 8, 8),
-        new THREE.MeshBasicMaterial({ color: item.color })
+      const startPos = item.mesh.position.clone().addScaledVector(muzzleDir, 0.34);
+
+      // Realistic visible 3D bullet (brass casing + pointed copper/gold nose + glowing tracer)
+      const bullet = new THREE.Group();
+      const casing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.032, 0.032, 0.11, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.45, metalness: 0.85, roughness: 0.2 })
       );
+      casing.rotation.x = Math.PI / 2;
+      const tip = new THREE.Mesh(
+        new THREE.ConeGeometry(0.032, 0.085, 10),
+        new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf97316, emissiveIntensity: 0.6, metalness: 0.8, roughness: 0.2 })
+      );
+      tip.rotation.x = -Math.PI / 2;
+      tip.position.z = -0.095;
+      const tracer = new THREE.Mesh(
+        new THREE.RingGeometry(0.025, 0.055, 12),
+        new THREE.MeshBasicMaterial({ color: item.color, side: THREE.DoubleSide })
+      );
+      tracer.position.z = 0.06;
+      bullet.add(casing, tip, tracer);
       bullet.position.copy(startPos);
+      bullet.lookAt(startPos.clone().add(muzzleDir));
       fxGroup.add(bullet);
-      bullets.push({ mesh: bullet, vel: muzzleDir.multiplyScalar(18 + item.power * 10), life: 0, power: item.power });
-      showToast('🔫 Бах!', 700);
+
+      bullets.push({
+        mesh: bullet,
+        vel: muzzleDir.multiplyScalar(14 + item.power * 8),
+        life: 0,
+        bounces: 0,
+        power: item.power
+      });
     } else if (item.type === 'brush') {
       if (!item.hasPaint) {
         showToast('🪣 Сначала макните кисть в ведро с краской!', 2000);
@@ -1631,10 +1798,11 @@
       throwVel.subVectors(newest.pos, oldest.pos).divideScalar(dtSec);
 
       // Detect natural VR throw (arm thrust forward/away from camera OR upward flick + snap-open fingers)
-      const scaleChange = newest.scale - oldest.scale; // negative = thrust away into world, positive = thrust toward phone
-      const upFlick = oldest.cy - newest.cy; // positive = hand moved upward in frame
+      const scaleChange = newest.scale - oldest.scale;
+      const upFlick = oldest.cy - newest.cy;
       const speed3D = throwVel.length();
-      const isArmThrust = Math.abs(scaleChange) > 0.014 || upFlick > 0.045 || speed3D > 1.35 || (snapOpen && (Math.abs(scaleChange) > 0.006 || upFlick > 0.02 || speed3D > 0.6));
+      // Deliberate throw only: requires snap-open fingers + real arm thrust, OR fast arm swing (stops accidental drops from flying!)
+      const isArmThrust = (snapOpen && (Math.abs(scaleChange) > 0.011 || upFlick > 0.032 || speed3D > 0.95)) || speed3D > 2.65 || upFlick > 0.09;
 
       if (isArmThrust) {
         const power = Math.min(13.5, 7.2 + speed3D * 0.9 + Math.abs(scaleChange) * 140 + Math.max(0, upFlick) * 28);
@@ -1738,12 +1906,16 @@
   window.addEventListener('pointerup', (e) => {
     if (e.pointerId !== lookDrag.pointerId) return;
     lookDrag.active = false;
-    // If clean tap while 3D VR Menu is open -> raycast tap onto 3D VR buttons!
-    if (!lookDrag.moved && vrMenu.open) {
-      const ndcX = (e.clientX / window.innerWidth) * 2 - 1;
-      const ndcY = -(e.clientY / window.innerHeight) * 2 + 1;
-      const hit = raycastVRMenu(ndcX, ndcY);
-      if (hit) hit.btn.onClick();
+    // Clean tap -> click 3D VR Menu button OR spawn placed object!
+    if (!lookDrag.moved) {
+      if (vrMenu.open) {
+        const ndcX = (e.clientX / window.innerWidth) * 2 - 1;
+        const ndcY = -(e.clientY / window.innerHeight) * 2 + 1;
+        const hit = raycastVRMenu(ndcX, ndcY);
+        if (hit) hit.btn.onClick();
+      } else if (spawner.activeShape) {
+        spawnObjectAt(spawner.activeShape, spawner.ghostPos.clone());
+      }
     }
   });
   window.addEventListener('pointercancel', () => { lookDrag.active = false; });
@@ -1842,15 +2014,53 @@
     return { idxIn: 0.30, idxOut: 0.40, midIn: 0.29, ringIn: 0.29 }; // strict
   }
 
+  const spawnMenuEl = document.getElementById('spawn-menu');
+
   function openSimSettings() {
     closeVRMenu();
+    spawnMenuEl.classList.remove('open');
     simSettingsEl.classList.add('open');
     sfx.menu();
-    showToast('⚙️ Настройки симуляции открыты', 1400);
   }
   function closeSimSettings() {
     simSettingsEl.classList.remove('open');
   }
+  function openSpawnMenu() {
+    closeVRMenu();
+    closeSimSettings();
+    spawnMenuEl.classList.add('open');
+    sfx.menu();
+  }
+  function closeSpawnMenu() {
+    spawnMenuEl.classList.remove('open');
+  }
+  function toggleSpawnMenu() {
+    if (spawnMenuEl.classList.contains('open')) { sfx.click(); closeSpawnMenu(); }
+    else if (spawner.activeShape) { setSpawnPlacement(null); sfx.click(); showToast('Спавн отменён', 1000); }
+    else openSpawnMenu();
+  }
+
+  document.getElementById('btn-spawn-open').addEventListener('click', () => { ensureAudio(); toggleSpawnMenu(); });
+  document.getElementById('btn-spawn-close').addEventListener('click', () => { sfx.click(); closeSpawnMenu(); });
+  document.getElementById('btn-cancel-spawn').addEventListener('click', () => { sfx.click(); setSpawnPlacement(null); closeSpawnMenu(); });
+  document.getElementById('btn-clear-spawned').addEventListener('click', () => {
+    for (let i = interactiveItems.length - 1; i >= 0; i--) {
+      if (interactiveItems[i].isSpawned) {
+        if (heldItem === interactiveItems[i]) releaseItem(false);
+        interactGroup.remove(interactiveItems[i].mesh);
+        interactiveItems.splice(i, 1);
+      }
+    }
+    sfx.click();
+    showToast('🧹 Заспавненные удалены', 1100);
+  });
+  document.querySelectorAll('.spawn-pick').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.click();
+      setSpawnPlacement(btn.dataset.shape);
+      closeSpawnMenu();
+    });
+  });
   function toggleSimSettings() {
     if (simSettingsEl.classList.contains('open')) { sfx.click(); closeSimSettings(); }
     else openSimSettings();
@@ -1952,8 +2162,12 @@
     // Pinch states with hold-duration debounce (eliminates accidental triggers while moving!)
     pinchIndex: false, wasPinchIndex: false,
     handEnteredAt: 0,
+    lostHandAt: 0,
     midHoldStart: 0, midFired: false, lastMidTrigger: 0,
     ringHoldStart: 0, ringFired: false, lastRingTrigger: 0,
+    pinkyHoldStart: 0, pinkyFired: false, lastPinkyTrigger: 0,
+    fistReady: true,
+    lastFistClick: 0,
     // Movement & Hold-to-Turn camera (0.65s dwell)
     walkX: 0, walkY: 0,
     turnDir: null, turnHoldStart: 0, turnYawRate: 0, turnPitchRate: 0,
@@ -2000,9 +2214,8 @@
   function getAirHoverTarget(x, y) {
     const el = document.elementFromPoint(x, y);
     if (!el) return null;
-    if (simSettingsEl.classList.contains('open')) {
-      return el.closest('#sim-settings button');
-    }
+    if (spawnMenuEl.classList.contains('open')) return el.closest('#spawn-menu button');
+    if (simSettingsEl.classList.contains('open')) return el.closest('#sim-settings button');
     return el.closest('.loc-pill, #top-bar button');
   }
   function clearAirHover() {
@@ -2167,14 +2380,20 @@
     });
 
     if (hit) {
-      if (vrMenu.hoveredBtn !== hit.btn) { vrMenu.hoveredBtn = hit.btn; vrMenu.hoverStart = now; }
-      const progress = Math.min(1, (now - vrMenu.hoverStart) / 650);
-      airRingFill.style.strokeDashoffset = (100.53 * (1 - progress)).toFixed(1);
-      if ((progress >= 1 || pinchTriggered) && (now - vrMenu.lastClick > 550)) {
-        vrMenu.lastClick = now;
-        vrMenu.hoverStart = now + 220;
+      vrMenu.hoveredBtn = hit.btn;
+      // Click with FIST (2s repeat cooldown, instantly reset when palm opens!)
+      const cdLeft = Math.max(0, 2000 - (now - handState.lastFistClick));
+      const pct = handState.fistReady ? 1 : (1 - cdLeft / 2000);
+      airRingFill.style.strokeDashoffset = (100.53 * (1 - pct)).toFixed(1);
+      if (pinchTriggered && (handState.fistReady || cdLeft === 0)) {
+        handState.fistReady = false;
+        handState.lastFistClick = now;
         hit.btn.onClick();
-        setGestureBadge('👆 Нажата 3D-кнопка!');
+        setGestureBadge('✊ Нажато!');
+      } else if (!handState.fistReady && cdLeft > 0) {
+        setGestureBadge(`⏳ ${(cdLeft / 1000).toFixed(1)}с (или ✋ сброс)`);
+      } else {
+        setGestureBadge('✊ Кулак = Выбрать');
       }
       return true;
     } else {
@@ -2184,23 +2403,27 @@
     }
   }
 
-  // Handle 2D Simulation Settings / Top Bar Air-Cursor Click
-  function update2DUIHover(screenX, screenY, now, pinchTriggered) {
+  // Handle 2D Simulation Settings / Spawn Menu / Top Bar Air-Cursor Click via FIST (2s cooldown, reset by Open Palm!)
+  function update2DUIHover(screenX, screenY, now, fistNow) {
     const hoveredBtn = getAirHoverTarget(screenX, screenY);
     if (hoveredBtn && !heldItem) {
       if (handState.hoverEl !== hoveredBtn) {
         clearAirHover();
         handState.hoverEl = hoveredBtn;
-        handState.hoverStart = now;
         hoveredBtn.classList.add('air-hover');
       }
-      const progress = Math.min(1, (now - handState.hoverStart) / 680);
-      airRingFill.style.strokeDashoffset = (100.53 * (1 - progress)).toFixed(1);
-      if ((progress >= 1 || pinchTriggered) && (now - handState.lastAirClick > 580)) {
-        handState.lastAirClick = now;
-        handState.hoverStart = now + 220;
+      const cdLeft = Math.max(0, 2000 - (now - handState.lastFistClick));
+      const pct = handState.fistReady ? 1 : (1 - cdLeft / 2000);
+      airRingFill.style.strokeDashoffset = (100.53 * (1 - pct)).toFixed(1);
+      if (fistNow && (handState.fistReady || cdLeft === 0)) {
+        handState.fistReady = false;
+        handState.lastFistClick = now;
         hoveredBtn.click();
-        setGestureBadge('👆 Нажатие по камере!');
+        setGestureBadge('✊ Выбрано!');
+      } else if (!handState.fistReady && cdLeft > 0) {
+        setGestureBadge(`⏳ ${(cdLeft / 1000).toFixed(1)}с (или ✋ сброс)`);
+      } else {
+        setGestureBadge('✊ Кулак = Выбрать');
       }
       return true;
     }
@@ -2220,9 +2443,9 @@
     handState.visible = true;
     const handSettled = (now - handState.handEnteredAt) > 250;
 
-    const palmSize = Math.max(0.05, dist2D(lm[0], lm[9]));
+    const palmSize = Math.max(0.06, Math.min(0.45, dist2D(lm[0], lm[9])));
     handState.prevDepthScale = handState.depthScale;
-    handState.depthScale = handState.depthScale * 0.7 + palmSize * 0.3;
+    handState.depthScale = handState.depthScale * 0.86 + palmSize * 0.14;
 
     const rawX = mapX(lm[8].x), rawY = lm[8].y;
     handState.cx = handState.cx * 0.62 + rawX * 0.38;
@@ -2307,23 +2530,57 @@
       if (dMid > th.midIn + 0.10) handState.midFired = false;
     }
 
-    const pinchJustStarted = handState.pinchIndex && !handState.wasPinchIndex;
+    // Detect Fist (all 4 fingers curled) & Open Palm (3+ fingers extended -> resets 2s fist cooldown!)
+    const isFist = !extIndex && !extMiddle && !extRing && !extPinky;
+    const isOpenForReset = extIndex && extMiddle && extRing;
+    if (isOpenForReset) handState.fistReady = true;
 
-    // 3. Simulation Settings 2D Panel interaction
-    if (simSettingsEl.classList.contains('open')) {
+    // 2.5. THUMB + PINKY -> Open / Toggle Object Spawn Menu!
+    const dPinky = dist2D(lm[4], lm[20]) / palmSize;
+    const pinkyTouching = handSettled && !heldItem && dPinky < th.ringIn && dPinky < dRing * 0.94 && dPinky < dMid * 0.90;
+    if (pinkyTouching) {
+      if (!handState.pinkyHoldStart) handState.pinkyHoldStart = now;
+      if (!handState.pinkyFired && (now - handState.pinkyHoldStart >= 95) && (now - handState.lastPinkyTrigger > 800)) {
+        handState.pinkyFired = true;
+        handState.lastPinkyTrigger = now;
+        toggleSpawnMenu();
+        setGestureBadge('🤙 Меню спавна');
+      }
+    } else {
+      handState.pinkyHoldStart = 0;
+      if (dPinky > th.ringIn + 0.10) handState.pinkyFired = false;
+    }
+
+    // 3. Spawn Menu OR Simulation Settings 2D Panel interaction (Fist to click, 2s cooldown, Open Palm resets!)
+    if (spawnMenuEl.classList.contains('open') || simSettingsEl.classList.contains('open')) {
       handState.walkX = 0; handState.walkY = 0; handState.turnYawRate = 0; handState.turnPitchRate = 0;
-      update2DUIHover(screenX, screenY, now, pinchJustStarted);
+      update2DUIHover(screenX, screenY, now, isFist);
       return;
     }
 
-    // 4. 3D VR Menu Laser interaction
-    if (updateVRMenuFromHand(ndcX, ndcY, now, pinchJustStarted)) {
+    // 4. 3D VR Menu Laser interaction (Fist to click, 2s cooldown, Open Palm resets!)
+    if (updateVRMenuFromHand(ndcX, ndcY, now, isFist)) {
       handState.walkX = 0; handState.walkY = 0; handState.turnYawRate = 0; handState.turnPitchRate = 0;
+      return;
+    }
+
+    // 4.5. Object Spawner Placement Mode: aim ghost with hand, make a FIST to spawn!
+    if (spawner.activeShape && !heldItem) {
+      handState.walkX = 0; handState.walkY = 0; handState.turnYawRate = 0; handState.turnPitchRate = 0;
+      const cdLeft = Math.max(0, 2000 - (now - handState.lastFistClick));
+      if (isFist && (handState.fistReady || cdLeft === 0)) {
+        handState.fistReady = false;
+        handState.lastFistClick = now;
+        spawnObjectAt(spawner.activeShape, spawner.ghostPos.clone());
+        setGestureBadge('✊ Заспавнено!');
+      } else {
+        setGestureBadge(handState.fistReady ? '📦 Наведи и сожми ✊ Кулак' : `⏳ ${(cdLeft / 1000).toFixed(1)}с (✋ сброс)`);
+      }
       return;
     }
 
     // 5. Top bar / location pill hover
-    if (update2DUIHover(screenX, screenY, now, pinchJustStarted)) {
+    if (update2DUIHover(screenX, screenY, now, isFist)) {
       return;
     }
 
@@ -2711,7 +2968,15 @@
       btnCam.textContent = '📷 Запуск...';
       let stream = null;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: handState.facingMode }, width: { ideal: 480 }, height: { ideal: 360 } }, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: handState.facingMode }, width: { ideal: 640 }, height: { ideal: 480 }, aspectRatio: { ideal: 4 / 3 } }, audio: false });
+        // Automatically set camera zoom to its physical minimum (widest FOV available on phone!)
+        const vTrack = stream.getVideoTracks()[0];
+        if (vTrack && typeof vTrack.getCapabilities === 'function') {
+          const caps = vTrack.getCapabilities();
+          if (caps && caps.zoom && typeof caps.zoom.min === 'number') {
+            vTrack.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] }).catch(() => {});
+          }
+        }
       } catch (e1) {
         stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
@@ -2892,7 +3157,7 @@
     // Held item tracking + hand-angle rotation + paint dipping + velocity history!
     if (heldItem) {
       const holdDist = (handState.cameraActive && handState.visible)
-        ? Math.max(1.05, Math.min(2.6, 2.15 - (handState.depthScale - 0.16) * 4.2))
+        ? Math.max(1.30, Math.min(2.15, 1.95 - (handState.depthScale - 0.16) * 2.2))
         : 1.65;
       const ndcX = (handState.cameraActive && handState.visible) ? (handState.cx * 2 - 1) * 0.85 : 0;
       const ndcY = (handState.cameraActive && handState.visible) ? -(handState.cy * 2 - 1) * 0.72 : -0.08;
@@ -2934,6 +3199,71 @@
         if (heldItem.hasPaint && heldItem.active) {
           const tipPos = _v3.set(0, 0, -0.26).applyQuaternion(heldItem.mesh.quaternion).add(heldItem.mesh.position);
           spawnPaintDab(tipPos, heldItem.color, heldItem.scale);
+        }
+      }
+    }
+
+    // Update Pistol Aim Trajectory Line whenever holding the pistol
+    if (heldItem && heldItem.type === 'pistol') {
+      const mDir = _v1.set(0, 0, -1).applyQuaternion(heldItem.mesh.quaternion).normalize();
+      const p0 = _v2.copy(heldItem.mesh.position).addScaledVector(mDir, 0.30);
+      const p1 = _v3.copy(p0).addScaledVector(mDir, 11.0);
+      const arr = pistolAimLine.geometry.attributes.position.array;
+      arr[0] = p0.x; arr[1] = p0.y; arr[2] = p0.z;
+      arr[3] = p1.x; arr[4] = p1.y; arr[5] = p1.z;
+      pistolAimLine.geometry.attributes.position.needsUpdate = true;
+      pistolAimLine.computeLineDistances();
+      pistolAimLine.visible = true;
+    } else {
+      pistolAimLine.visible = false;
+    }
+
+    // Update Object Spawner Ghost Preview in 3D space
+    if (spawner.activeShape && spawner.ghostMesh) {
+      const gNdcX = (handState.cameraActive && handState.visible) ? (handState.cx * 2 - 1) * 0.85 : 0;
+      const gNdcY = (handState.cameraActive && handState.visible) ? -(handState.cy * 2 - 1) * 0.72 : -0.05;
+      _v1.set(gNdcX, gNdcY, 0.5).unproject(camera).sub(camera.position).normalize();
+      spawner.ghostPos.copy(camera.position).addScaledVector(_v1, 2.2);
+      spawner.ghostPos.y = Math.max(getFloorHeightAt(spawner.ghostPos.x, spawner.ghostPos.z) + 0.08, spawner.ghostPos.y);
+      spawner.ghostMesh.position.lerp(spawner.ghostPos, Math.min(1, dt * 16));
+      spawner.ghostMesh.rotation.y += dt * 1.4;
+    }
+
+    // Player Body Physics Collision + Object-to-Object Collision (player can physically push & kick cubes/balls!)
+    for (let i = 0; i < interactiveItems.length; i++) {
+      const it = interactiveItems[i];
+      if (it === heldItem || it.floating) continue;
+      // Player cylinder collision (radius 0.58m)
+      const dx = it.mesh.position.x - player.pos.x;
+      const dz = it.mesh.position.z - player.pos.z;
+      const distXZ = Math.hypot(dx, dz);
+      const minP = 0.58 + 0.18 * it.scale;
+      if (distXZ < minP && distXZ > 0.001 && it.mesh.position.y < player.pos.y + 0.35) {
+        const nx = dx / distXZ, nz = dz / distXZ;
+        const push = (minP - distXZ);
+        it.mesh.position.x += nx * push;
+        it.mesh.position.z += nz * push;
+        it.vel.x += nx * (2.8 + moveLen * 3.2);
+        it.vel.z += nz * (2.8 + moveLen * 3.2);
+        it.vel.y = Math.max(it.vel.y, 0.7);
+        it.angVel.set((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4);
+      }
+      // Simple object-to-object separation & transfer
+      for (let j = i + 1; j < interactiveItems.length; j++) {
+        const it2 = interactiveItems[j];
+        if (it2 === heldItem || it2.floating) continue;
+        const ox = it2.mesh.position.x - it.mesh.position.x;
+        const oy = it2.mesh.position.y - it.mesh.position.y;
+        const oz = it2.mesh.position.z - it.mesh.position.z;
+        const od = Math.hypot(ox, oy, oz);
+        const minO = 0.34 * (it.scale + it2.scale) * 0.5;
+        if (od < minO && od > 0.001) {
+          const sep = (minO - od) * 0.5;
+          const ux = ox / od, uy = oy / od, uz = oz / od;
+          it.mesh.position.x -= ux * sep; it.mesh.position.y -= uy * sep; it.mesh.position.z -= uz * sep;
+          it2.mesh.position.x += ux * sep; it2.mesh.position.y += uy * sep; it2.mesh.position.z += uz * sep;
+          it2.vel.x += ux * 1.2; it2.vel.z += uz * 1.2;
+          it.vel.x -= ux * 1.2; it.vel.z -= uz * 1.2;
         }
       }
     }
@@ -3047,24 +3377,63 @@
       }
     }
 
-    // Update pistol bullets & hit detection (can knock items or detonate bomb!)
+    // Update realistic 3D pistol bullets with RICOCHET bounce off objects, floor & walls!
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i];
       b.life += dt;
+      b.vel.y -= (grav * 0.18) * dt;
       b.mesh.position.addScaledVector(b.vel, dt);
-      let hit = b.life > 1.8;
-      for (let j = 0; j < interactiveItems.length && !hit; j++) {
+      b.mesh.lookAt(b.mesh.position.clone().add(b.vel));
+
+      let remove = b.life > 3.2 || b.bounces > 3;
+
+      // Ricochet off interactive/spawned objects
+      for (let j = 0; j < interactiveItems.length && !remove; j++) {
         const it = interactiveItems[j];
         if (it.type === 'pistol' || it === heldItem) continue;
-        if (b.mesh.position.distanceTo(it.mesh.position) < 0.42 * it.scale) {
-          hit = true;
-          it.vel.addScaledVector(b.vel.clone().normalize(), 4.5 + b.power * 4);
-          it.vel.y += 2.2;
-          it.angVel.set(4, 5, 3);
+        const dist = b.mesh.position.distanceTo(it.mesh.position);
+        const hitRad = 0.44 * it.scale;
+        if (dist < hitRad) {
+          const normal = b.mesh.position.clone().sub(it.mesh.position).normalize();
+          const bDir = b.vel.clone().normalize();
+          it.vel.addScaledVector(bDir, 5.0 + b.power * 4.5);
+          it.vel.y += 2.0;
+          it.angVel.set((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
           if (it.type === 'bomb') { it.armed = true; it.fuse = 0.02; }
+          // Ricochet!
+          b.vel.reflect(normal).multiplyScalar(0.76);
+          b.mesh.position.copy(it.mesh.position).addScaledVector(normal, hitRad + 0.05);
+          b.bounces++;
+          playTone(1150, 0.06, 'triangle', 0.06, 620);
         }
       }
-      if (hit) { fxGroup.remove(b.mesh); bullets.splice(i, 1); }
+
+      // Ricochet off floor / table surfaces
+      const bFloor = getFloorHeightAt(b.mesh.position.x, b.mesh.position.z) - 0.14;
+      if (b.mesh.position.y <= bFloor && b.vel.y < 0) {
+        b.mesh.position.y = bFloor + 0.02;
+        b.vel.y = -b.vel.y * 0.72;
+        b.vel.x *= 0.88; b.vel.z *= 0.88;
+        b.bounces++;
+        playTone(980, 0.05, 'triangle', 0.05, 520);
+      }
+
+      // Ricochet off room walls
+      if (Math.abs(b.mesh.position.x) > roomBound) {
+        b.mesh.position.x = Math.sign(b.mesh.position.x) * roomBound;
+        b.vel.x = -b.vel.x * 0.75;
+        b.bounces++;
+        playTone(1050, 0.05, 'triangle', 0.05, 580);
+      }
+      const bMinZ = currentLocation === 'house' ? -4.3 : -roomBound;
+      if (b.mesh.position.z < bMinZ || b.mesh.position.z > roomBound) {
+        b.mesh.position.z = Math.max(bMinZ, Math.min(roomBound, b.mesh.position.z));
+        b.vel.z = -b.vel.z * 0.75;
+        b.bounces++;
+        playTone(1050, 0.05, 'triangle', 0.05, 580);
+      }
+
+      if (remove) { fxGroup.remove(b.mesh); bullets.splice(i, 1); }
     }
 
     // Environment & particle FX
