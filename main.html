@@ -110,6 +110,20 @@
   }
   #air-cursor.visible { opacity: 1; }
   #air-cursor svg { width: 40px; height: 40px; transform: rotate(-90deg); }
+#air-cursor-2 {
+  position: fixed; z-index: 25; pointer-events: none;
+  width: 34px; height: 34px; transform: translate(-50%, -50%);
+  display: none; align-items: center; justify-content: center;
+  border-radius: 50%; border: 2px solid #fb923c;
+  background: rgba(251, 146, 60, 0.18);
+  box-shadow: 0 0 12px rgba(251, 146, 60, 0.55);
+}
+#air-cursor-2.visible { display: flex; }
+#air-cursor-2.holding { border-color: #fde047; background: rgba(250, 204, 21, 0.25); transform: translate(-50%, -50%) scale(1.12); }
+#air-cursor-2 .dot2 { width: 8px; height: 8px; border-radius: 50%; background: #fb923c; }
+.mc-sec-lbl { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #86efac; margin: 6px 0 4px; }
+.mc-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.mc-grid-3 .sim-btn { padding: 8px 4px; font-size: 11px; }
   #air-cursor .ring-bg { fill: rgba(56, 189, 248, 0.12); stroke: rgba(255, 255, 255, 0.35); stroke-width: 2.5; }
   #air-cursor .ring-fill { fill: none; stroke: var(--ok); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 100.53; stroke-dashoffset: 100.53; }
   #air-cursor .dot {
@@ -250,6 +264,11 @@
   #cam-pip.visible { display: block; }
   #cam-pip.hand-found { border-color: var(--ok); box-shadow: 0 0 16px rgba(52, 211, 153, 0.4); }
   #cam-pip.expanded { width: 230px; height: 172px; }
+  #cam-pip.pip-hidden {
+    opacity: 0 !important; pointer-events: none !important;
+    width: 2px !important; height: 2px !important;
+    border: none !important; box-shadow: none !important;
+  }
   #cam-video {
     position: absolute; inset: 0; width: 100%; height: 100%;
     object-fit: cover; transform: scaleX(-1); background: #020617;
@@ -492,6 +511,7 @@
   </svg>
   <div class="dot"></div>
 </div>
+<div id="air-cursor-2"><div class="dot2"></div></div>
 
 <!-- Top Bar -->
 <div id="top-bar">
@@ -517,6 +537,7 @@
   <button class="loc-pill" data-loc="forest" type="button">🌲 Ночной лес</button>
   <button class="loc-pill" data-loc="space" type="button">🚀 Орбита</button>
   <button class="loc-pill" data-loc="island" type="button">🏝️ Закат</button>
+  <button class="loc-pill" data-loc="minecraft" type="button">⛏️ Майнкрафт</button>
 </div>
 
 <!-- Status -->
@@ -610,6 +631,18 @@
     <button id="btn-toggle-cam-turn" class="sim-btn on" type="button">🔄 Поворот камеры жестом: ВКЛ</button>
   </div>
   <div class="sim-row">
+    <div class="sim-lbl"><span>Две руки в кадре (VR-режим)</span><span id="twohands-lbl">ВЫКЛ</span></div>
+    <button id="btn-toggle-twohands" class="sim-btn" type="button">🙌 Две руки сразу: ВЫКЛ</button>
+  </div>
+  <div class="sim-row">
+    <div class="sim-lbl"><span>3D VR-рука (белая перчатка + чёрные пальцы)</span><span id="vrhand-lbl">ВКЛ</span></div>
+    <button id="btn-toggle-vrhand" class="sim-btn on" type="button">🧤 3D VR-рука: ВКЛ</button>
+  </div>
+  <div class="sim-row">
+    <div class="sim-lbl"><span>Окно камеры на экране (трекинг работает в фоне)</span><span id="pip-vis-lbl">ВКЛ</span></div>
+    <button id="btn-toggle-pip" class="sim-btn on" type="button">📷 Окно камеры: ВКЛ</button>
+  </div>
+  <div class="sim-row">
     <div class="sim-lbl"><span>Скорость поворота камеры</span><span id="turn-spd-lbl">1.4×</span></div>
     <div class="menu-grid-2">
       <button id="btn-turn-slow" class="sim-btn" type="button">🐢 Медленнее</button>
@@ -630,10 +663,10 @@
 <!-- Object Spawner Menu (Thumb + Pinky or 📦 button) -->
 <div id="spawn-menu" role="dialog" aria-label="Меню спавна">
   <div class="sim-head">
-    <h2>📦 Спавнер объектов</h2>
+    <h2 id="spawn-menu-title">📦 Спавнер объектов</h2>
     <button id="btn-spawn-close" class="sim-close" type="button">✕</button>
   </div>
-  <div class="sim-row">
+  <div id="spawn-normal-body" class="sim-row">
     <div class="sim-lbl"><span>Выберите фигуру (✊ Кулак или тап)</span></div>
     <div class="menu-grid-2">
       <button class="sim-btn spawn-pick" data-shape="cube" type="button">📦 Куб</button>
@@ -643,6 +676,37 @@
       <button class="sim-btn spawn-pick" data-shape="torus" type="button">🍩 Кольцо</button>
       <button class="sim-btn spawn-pick" data-shape="bomb" type="button">💣 Бомба C4</button>
     </div>
+  </div>
+  <div id="spawn-mc-body" class="sim-row" style="display:none;">
+    <div class="mc-sec-lbl">🧱 Блоки (✊ Кулак ставит / ломает)</div>
+    <div class="mc-grid-3">
+      <button class="sim-btn spawn-pick" data-shape="mc_grass" type="button">🟩 Трава</button>
+      <button class="sim-btn spawn-pick" data-shape="mc_dirt" type="button">🟫 Земля</button>
+      <button class="sim-btn spawn-pick" data-shape="mc_cobble" type="button">🪨 Камень</button>
+      <button class="sim-btn spawn-pick" data-shape="mc_planks" type="button">🪵 Доски</button>
+      <button class="sim-btn spawn-pick" data-shape="mc_log" type="button">🌳 Дуб</button>
+      <button class="sim-btn spawn-pick" data-shape="mc_diamond_ore" type="button">💎 Алмазы</button>
+      <button class="sim-btn spawn-pick" data-shape="mc_tnt" type="button">🧨 Динамит</button>
+      <button class="sim-btn spawn-pick" data-shape="mc_break" type="button" style="border-color:rgba(248,113,113,0.55);color:#fca5a5;">⛏️ Сломать</button>
+    </div>
+    <div class="mc-sec-lbl">⚔️ Оружие и Зажигалка</div>
+    <div class="menu-grid-2">
+      <button class="sim-btn spawn-pick" data-shape="mc_flint" type="button">🔥 Зажигалка</button>
+      <button class="sim-btn spawn-pick" data-shape="mc_sword_diamond" type="button">💎 Алм. меч</button>
+      <button class="sim-btn spawn-pick" data-shape="mc_sword_iron" type="button">⚔️ Жел. меч</button>
+      <button class="sim-btn spawn-pick" data-shape="mc_sword_gold" type="button">🌟 Зол. меч</button>
+    </div>
+    <div class="mc-sec-lbl">👾 Мобы (можно брать и крутить!)</div>
+    <div class="menu-grid-2">
+      <button class="sim-btn spawn-pick" data-shape="mc_creeper" type="button">💚 Крипер</button>
+      <button class="sim-btn spawn-pick" data-shape="mc_zombie" type="button">🧟 Зомби</button>
+      <button class="sim-btn spawn-pick" data-shape="mc_pig" type="button">🐷 Свинья</button>
+      <button class="sim-btn spawn-pick" data-shape="mc_sheep" type="button">🐑 Овца</button>
+    </div>
+  </div>
+  <div class="sim-row">
+    <div class="sim-lbl"><span>Энерго-разрез ребром ладони</span><span id="slice-mode-lbl">ВЫКЛ</span></div>
+    <button id="btn-toggle-slice" class="sim-btn" type="button">⚔️ Режим разреза: ВЫКЛ</button>
   </div>
   <div class="sim-row">
     <div class="menu-grid-2">
@@ -721,7 +785,45 @@
     gun: () => { playNoise(0.11, 0.18); playTone(180, 0.09, 'sawtooth', 0.12, 48); },
     beep: () => playTone(880, 0.08, 'square', 0.06),
     boom: () => { playNoise(0.55, 0.28); playTone(110, 0.45, 'sawtooth', 0.18, 28); },
-    dip: () => { playTone(340, 0.08, 'sine', 0.08, 620); setTimeout(() => playTone(520, 0.09, 'sine', 0.07, 780), 65); }
+    dip: () => { playTone(340, 0.08, 'sine', 0.08, 620); setTimeout(() => playTone(520, 0.09, 'sine', 0.07, 780), 65); },
+    mcPlace: () => { playTone(185, 0.07, 'square', 0.09, 110); setTimeout(() => playTone(130, 0.05, 'triangle', 0.07, 90), 35); },
+    mcBreak: () => { playNoise(0.11, 0.14); playTone(150, 0.09, 'sawtooth', 0.08, 70); },
+    mcSword: () => { playNoise(0.08, 0.11); playTone(620, 0.09, 'triangle', 0.09, 240); },
+    mcFlint: () => { playNoise(0.06, 0.16); playTone(1250, 0.05, 'square', 0.07, 480); },
+    mcHiss: () => { playNoise(0.42, 0.15); playTone(880, 0.35, 'sawtooth', 0.04, 240); },
+    mcHurt: () => { playTone(260, 0.11, 'sawtooth', 0.11, 115); },
+    slice: () => {
+      playNoise(0.14, 0.16);
+      playTone(980, 0.13, 'sawtooth', 0.09, 260);
+      setTimeout(() => playTone(1480, 0.09, 'sine', 0.06, 520), 25);
+    },
+    freezeMob: (frozen = true) => {
+      playTone(frozen ? 520 : 340, 0.22, 'sine', 0.09, frozen ? 980 : 180);
+      setTimeout(() => playTone(frozen ? 860 : 210, 0.18, 'triangle', 0.07, frozen ? 1280 : 120), 70);
+    },
+    limbStretch: () => {
+      playNoise(0.08, 0.09);
+      playTone(145, 0.09, 'sawtooth', 0.06, 82);
+      setTimeout(() => playTone(320, 0.04, 'triangle', 0.04, 150), 28);
+    },
+    limbRip: (isHead = false) => {
+      playNoise(isHead ? 0.38 : 0.26, isHead ? 0.30 : 0.22);
+      playTone(isHead ? 130 : 175, 0.20, 'sawtooth', 0.15, 42);
+      setTimeout(() => {
+        playNoise(0.14, 0.18);
+        playTone(580, 0.05, 'square', 0.11, 140);
+      }, 38);
+      setTimeout(() => {
+        playNoise(0.16, 0.12);
+        playTone(210, 0.12, 'triangle', 0.08, 68);
+      }, 95);
+      if (isHead) {
+        setTimeout(() => {
+          playNoise(0.18, 0.14);
+          playTone(340, 0.08, 'square', 0.09, 90);
+        }, 160);
+      }
+    }
   };
 
   // ==================== TOAST ====================
@@ -741,6 +843,118 @@
     const t = builder();
     texCache[key] = t;
     return t;
+  }
+
+  // ==================== MINECRAFT 16x16 PIXEL-ART TEXTURES (NEAREST FILTER) ====================
+  function makePixelTex(drawFn) {
+    const c = document.createElement('canvas'); c.width = 16; c.height = 16;
+    const x = c.getContext('2d');
+    drawFn(x);
+    const t = new THREE.CanvasTexture(c);
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
+    return t;
+  }
+  function mcSeedRand(seed) {
+    let s = seed >>> 0;
+    return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  }
+  function makeMcTex(kind) {
+    return getTex('mc_' + kind, () => makePixelTex((x) => {
+      const rnd = mcSeedRand(kind.split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 17));
+      const px = (i, j, col) => { x.fillStyle = col; x.fillRect(i, j, 1, 1); };
+      if (kind === 'grass_top') {
+        const pal = ['#5ca935', '#68b83e', '#4f992d', '#73c446', '#468a27'];
+        for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) px(i, j, pal[Math.floor(rnd() * pal.length)]);
+      } else if (kind === 'dirt') {
+        const pal = ['#866043', '#7a5539', '#946b4b', '#6d4a31', '#8f6547'];
+        for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) px(i, j, pal[Math.floor(rnd() * pal.length)]);
+      } else if (kind === 'grass_side') {
+        const dPal = ['#866043', '#7a5539', '#946b4b', '#6d4a31'];
+        const gPal = ['#5ca935', '#68b83e', '#4f992d', '#73c446'];
+        for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+          const grassDepth = 3 + ((i * 7 + 3) % 3);
+          px(i, j, j < grassDepth ? gPal[Math.floor(rnd() * gPal.length)] : dPal[Math.floor(rnd() * dPal.length)]);
+        }
+      } else if (kind === 'cobble') {
+        const pal = ['#7f7f7f', '#6b6b6b', '#919191', '#5a5a5a', '#a0a0a0'];
+        for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+          const seam = (j % 4 === 0) || ((i + (j >> 2) * 3) % 5 === 0);
+          px(i, j, seam ? '#4b4b4b' : pal[Math.floor(rnd() * pal.length)]);
+        }
+      } else if (kind === 'planks') {
+        const pal = ['#b8945f', '#a8834f', '#c4a06b', '#9c7844'];
+        for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+          if (j % 4 === 0) px(i, j, '#76572f');
+          else if ((i === 8 && j < 4) || (i === 3 && j >= 4 && j < 8) || (i === 12 && j >= 8 && j < 12) || (i === 6 && j >= 12)) px(i, j, '#76572f');
+          else px(i, j, pal[Math.floor(rnd() * pal.length)]);
+        }
+      } else if (kind === 'log_side') {
+        const pal = ['#6b5134', '#5c442a', '#785c3c', '#4d3821'];
+        for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+          const streak = (i % 3 === 0) ? 3 : Math.floor(rnd() * pal.length);
+          px(i, j, pal[streak]);
+        }
+      } else if (kind === 'log_top') {
+        for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+          const edge = (i === 0 || i === 15 || j === 0 || j === 15);
+          const ring = Math.max(Math.abs(i - 7.5), Math.abs(j - 7.5));
+          px(i, j, edge ? '#594127' : (Math.floor(ring) % 2 === 0 ? '#c4a068' : '#a8844f'));
+        }
+      } else if (kind === 'leaves') {
+        const pal = ['#2f7d24', '#3c942f', '#25661b', '#49a838', '#1f5216'];
+        for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) px(i, j, pal[Math.floor(rnd() * pal.length)]);
+      } else if (kind === 'diamond_ore') {
+        const pal = ['#7e7e7e', '#6f6f6f', '#8c8c8c', '#636363'];
+        for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) px(i, j, pal[Math.floor(rnd() * pal.length)]);
+        const gems = [[3,3],[4,3],[3,4],[10,4],[11,4],[11,5],[5,9],[6,9],[5,10],[6,10],[12,11],[13,11],[12,12],[2,12]];
+        gems.forEach(([gx, gy]) => px(gx, gy, (gx + gy) % 2 ? '#38e8f5' : '#7ef9ff'));
+      } else if (kind === 'tnt_side') {
+        for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+          if (j >= 5 && j <= 10) px(i, j, (j === 5 || j === 10) ? '#d4d4d4' : '#f5f5f5');
+          else px(i, j, (i % 4 === 0) ? '#b91c1c' : ((i + j) % 3 === 0 ? '#dc2626' : '#ef4444'));
+        }
+        const letters = [
+          [1,6],[2,6],[3,6],[2,7],[2,8],[2,9],
+          [5,6],[5,7],[5,8],[5,9],[6,7],[7,8],[8,6],[8,7],[8,8],[8,9],
+          [10,6],[11,6],[12,6],[11,7],[11,8],[11,9]
+        ];
+        letters.forEach(([lx, ly]) => px(lx, ly, '#111827'));
+      } else if (kind === 'tnt_top') {
+        for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+          const d = Math.hypot(i - 7.5, j - 7.5);
+          if (d < 2.2) px(i, j, '#1f2937');
+          else if (d < 3.4) px(i, j, '#d1d5db');
+          else px(i, j, (i % 4 === 0 || j % 4 === 0) ? '#991b1b' : '#dc2626');
+        }
+      }
+    }));
+  }
+
+  const mcMatCache = {};
+  function getMcBlockMat(blockType) {
+    if (mcMatCache[blockType]) return mcMatCache[blockType];
+    let m;
+    if (blockType === 'mc_grass') {
+      const top = new THREE.MeshStandardMaterial({ map: makeMcTex('grass_top'), roughness: 0.92 });
+      const side = new THREE.MeshStandardMaterial({ map: makeMcTex('grass_side'), roughness: 0.92 });
+      const bot = new THREE.MeshStandardMaterial({ map: makeMcTex('dirt'), roughness: 0.95 });
+      m = [side, side, top, bot, side, side];
+    } else if (blockType === 'mc_log') {
+      const side = new THREE.MeshStandardMaterial({ map: makeMcTex('log_side'), roughness: 0.9 });
+      const top = new THREE.MeshStandardMaterial({ map: makeMcTex('log_top'), roughness: 0.9 });
+      m = [side, side, top, top, side, side];
+    } else if (blockType === 'mc_tnt') {
+      const side = new THREE.MeshStandardMaterial({ map: makeMcTex('tnt_side'), roughness: 0.72 });
+      const top = new THREE.MeshStandardMaterial({ map: makeMcTex('tnt_top'), roughness: 0.8 });
+      m = [side, side, top, top, side, side];
+    } else {
+      const keyMap = { mc_dirt: 'dirt', mc_cobble: 'cobble', mc_planks: 'planks', mc_leaves: 'leaves', mc_diamond_ore: 'diamond_ore' };
+      m = new THREE.MeshStandardMaterial({ map: makeMcTex(keyMap[blockType] || 'cobble'), roughness: 0.88 });
+    }
+    mcMatCache[blockType] = m;
+    return m;
   }
 
   function makeWoodTexture() {
@@ -889,10 +1103,13 @@
     container.innerHTML = '<div style="padding:24px;color:#fff;text-align:center;">WebGL недоступен.</div>';
     return;
   }
-  // Optimized mobile GPU pipeline for locked 45-60 FPS even with camera AI active
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.2));
+  // Crisp ACES filmic lighting pipeline (rich colors, zero washed-out gamma, zero overexposure!)
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
   const player = {
@@ -922,19 +1139,29 @@
   const vrMenuGroup = new THREE.Group();
   scene.add(envGroup, interactGroup, paintGroup, fxGroup, vrMenuGroup);
 
-  const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.22);
   scene.add(ambientLight);
 
-  const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
-  dirLight.position.set(6, 11, 5);
+  const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.48);
+  hemiLight.position.set(0, 20, 0);
+  scene.add(hemiLight);
+
+  const dirLight = new THREE.DirectionalLight(0xfff7ed, 0.82);
+  dirLight.position.set(8, 14, 7);
   dirLight.castShadow = true;
-  dirLight.shadow.mapSize.set(512, 512);
+  dirLight.shadow.mapSize.set(1024, 1024);
+  dirLight.shadow.bias = -0.0006;
+  dirLight.shadow.normalBias = 0.025;
   dirLight.shadow.camera.near = 1;
-  dirLight.shadow.camera.far = 36;
-  const sd = 11;
+  dirLight.shadow.camera.far = 42;
+  const sd = 14;
   dirLight.shadow.camera.left = -sd; dirLight.shadow.camera.right = sd;
   dirLight.shadow.camera.top = sd; dirLight.shadow.camera.bottom = -sd;
   scene.add(dirLight);
+
+  const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.22);
+  rimLight.position.set(-9, 7, -8);
+  scene.add(rimLight);
 
   // Single pooled dynamic light for active lamp / explosions (huge mobile FPS win!)
   const dynamicLight = new THREE.PointLight(0x38bdf8, 0, 12);
@@ -985,6 +1212,807 @@
     return new THREE.SphereGeometry(0.19, 14, 12);
   }
 
+  const MC_BLOCK_SHAPES = new Set(['mc_grass','mc_dirt','mc_cobble','mc_planks','mc_log','mc_diamond_ore','mc_tnt']);
+  const MC_MOB_SHAPES = new Set(['mc_creeper','mc_zombie','mc_pig','mc_sheep']);
+  const MC_TOOL_SHAPES = new Set(['mc_flint','mc_sword_diamond','mc_sword_iron','mc_sword_gold']);
+
+  function mcKey(ix, iy, iz) { return `${ix},${iy},${iz}`; }
+
+  function placeMcBlock(blockType, ix, iy, iz, silent = false) {
+    const k = mcKey(ix, iy, iz);
+    if (mcBlocks.has(k)) return false;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), getMcBlockMat(blockType));
+    mesh.position.set(ix, iy + 0.5, iz);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mcBlocksGroup.add(mesh);
+    mcBlocks.set(k, { mesh, type: blockType, ix, iy, iz, igniting: false });
+    if (!silent) {
+      sfx.mcPlace();
+      showToast(blockType === 'mc_tnt' ? '🧨 Динамит поставлен! Подожгите зажигалкой 🔥' : '🧱 Блок поставлен!', 1200);
+    }
+    return true;
+  }
+
+  function removeMcBlock(ix, iy, iz, silent = false) {
+    const k = mcKey(ix, iy, iz);
+    const blk = mcBlocks.get(k);
+    if (!blk) return false;
+    mcBlocksGroup.remove(blk.mesh);
+    mcBlocks.delete(k);
+    for (let i = 0; i < 6; i++) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), new THREE.MeshBasicMaterial({ color: blk.type === 'mc_tnt' ? 0xef4444 : 0x9ca3af }));
+      p.position.set(ix + (Math.random() - 0.5) * 0.5, iy + 0.5 + (Math.random() - 0.5) * 0.5, iz + (Math.random() - 0.5) * 0.5);
+      fxGroup.add(p);
+      activeParticles.push({ mesh: p, life: 0, maxLife: 0.45, type: 'spark', vel: new THREE.Vector3((Math.random() - 0.5) * 4, 2 + Math.random() * 2.5, (Math.random() - 0.5) * 4) });
+    }
+    if (!silent) { sfx.mcBreak(); showToast('⛏️ Блок сломан!', 900); }
+    return true;
+  }
+
+  function igniteMcTntBlock(ix, iy, iz) {
+    const k = mcKey(ix, iy, iz);
+    const blk = mcBlocks.get(k);
+    if (!blk || blk.type !== 'mc_tnt' || blk.igniting) return false;
+    blk.igniting = true;
+    sfx.mcHiss();
+    activeTntFuses.push({ mesh: blk.mesh, ix, iy, iz, fuse: 2.5, key: k });
+    showToast('🧨 Динамит подожжён! Отойдите!', 1500);
+    return true;
+  }
+
+  function createMcToolMesh(toolType) {
+    const root = new THREE.Group();
+    const glowMat = new THREE.MeshStandardMaterial({ color: 0x38e8f5, emissive: 0x06b6d4, emissiveIntensity: 0.25, roughness: 0.28, metalness: 0.45 });
+    const subParts = {};
+    if (toolType === 'mc_flint') {
+      const iron = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.35, metalness: 0.75 });
+      const flint = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 });
+      const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.05), iron); c1.position.set(-0.04, 0, 0);
+      const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.05), iron); c2.position.set(0.03, 0.08, 0);
+      const c3 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.05), iron); c3.position.set(0.03, -0.08, 0);
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.13, 0.055), flint); st.position.set(0.08, -0.02, 0.01); st.rotation.z = -0.35;
+      glowMat.color.setHex(0xf97316); glowMat.emissive.setHex(0xf97316);
+      const sparkTip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), glowMat); sparkTip.position.set(0.08, 0.09, 0);
+      root.add(c1, c2, c3, st, sparkTip);
+      subParts.sparkTip = sparkTip;
+    } else {
+      const colHex = toolType === 'mc_sword_diamond' ? 0x22d3ee : (toolType === 'mc_sword_gold' ? 0xfacc15 : 0xe2e8f0);
+      const emHex = toolType === 'mc_sword_diamond' ? 0x0891b2 : (toolType === 'mc_sword_gold' ? 0xca8a04 : 0x64748b);
+      glowMat.color.setHex(colHex); glowMat.emissive.setHex(emHex);
+      const wood = new THREE.MeshStandardMaterial({ color: 0x784c27, roughness: 0.85 });
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.20, 0.055), wood); handle.position.y = -0.22;
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.055, 0.065), glowMat); guard.position.y = -0.10;
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.56, 0.042), glowMat); blade.position.y = 0.21;
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.04), glowMat); tip.position.y = 0.52;
+      root.add(handle, guard, blade, tip);
+      subParts.blade = blade;
+    }
+    return { root, glowMat, subParts };
+  }
+
+  function createMcMobMesh(mobType) {
+    const root = new THREE.Group();
+    const glowMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x000000, emissiveIntensity: 0.0, roughness: 0.82 });
+    const subParts = { legs: [], limbParts: [], bodyMesh: null, stasisRing: null };
+
+    function registerLimb(id, label, group, socketPos, stumpDir, flags) {
+      const part = {
+        id, label, group,
+        socketPos: socketPos.clone(),
+        stumpDir: stumpDir.clone().normalize(),
+        origPos: group.position.clone(),
+        isHead: !!flags.isHead,
+        isArm: !!flags.isArm,
+        isLeg: !!flags.isLeg,
+        side: flags.side || 0,
+        detached: false,
+        mob: null
+      };
+      group.traverse((ch) => { if (ch.isMesh) ch.userData.limbPart = part; });
+      root.add(group);
+      subParts.limbParts.push(part);
+      if (part.isLeg) subParts.legs.push(part);
+      return part;
+    }
+
+    if (mobType === 'mc_creeper') {
+      const skin = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.85 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.85 });
+      const faceMat = new THREE.MeshBasicMaterial({ color: 0x090d0a });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.56, 0.22), skin.clone());
+      body.position.y = 0.44; body.userData.isMobTorso = true;
+      root.add(body); subParts.bodyMesh = body; subParts.bodyMat = body.material;
+
+      const headGrp = new THREE.Group(); headGrp.position.set(0, 0.90, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.36), skin.clone());
+      const eL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.02), faceMat); eL.position.set(-0.08, 0.05, 0.185);
+      const eR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.02), faceMat); eR.position.set(0.08, 0.05, 0.185);
+      const m1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.10, 0.02), faceMat); m1.position.set(0, -0.04, 0.185);
+      const m2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.02), faceMat); m2.position.set(0, -0.09, 0.185);
+      headGrp.add(head, eL, eR, m1, m2);
+      registerLimb('head', 'Голова', headGrp, new THREE.Vector3(0, 0.72, 0), new THREE.Vector3(0, 1, 0), { isHead: true });
+
+      const legDefs = [
+        ['leg_fl', 'Передняя левая нога', -0.10, 0.12, -1],
+        ['leg_fr', 'Передняя правая нога', 0.10, 0.12, 1],
+        ['leg_bl', 'Задняя левая нога', -0.10, -0.12, -1],
+        ['leg_br', 'Задняя правая нога', 0.10, -0.12, 1]
+      ];
+      legDefs.forEach(([id, label, lx, lz, side]) => {
+        const lg = new THREE.Group(); lg.position.set(lx, 0.12, lz);
+        lg.add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.14), dark.clone()));
+        registerLimb(id, label, lg, new THREE.Vector3(lx, 0.22, lz), new THREE.Vector3(0, -1, 0), { isLeg: true, side });
+      });
+    } else if (mobType === 'mc_zombie') {
+      const skin = new THREE.MeshStandardMaterial({ color: 0x4d8c4a, roughness: 0.85 });
+      const shirt = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.8 });
+      const pants = new THREE.MeshStandardMaterial({ color: 0x3730a3, roughness: 0.85 });
+      const eyeM = new THREE.MeshBasicMaterial({ color: 0x111827 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.48, 0.20), shirt.clone());
+      body.position.y = 0.62; body.userData.isMobTorso = true;
+      root.add(body); subParts.bodyMesh = body; subParts.bodyMat = body.material;
+
+      const headGrp = new THREE.Group(); headGrp.position.set(0, 1.03, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), skin.clone());
+      const eL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.02), eyeM); eL.position.set(-0.07, 0.01, 0.175);
+      const eR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.02), eyeM); eR.position.set(0.07, 0.01, 0.175);
+      headGrp.add(head, eL, eR);
+      registerLimb('head', 'Голова', headGrp, new THREE.Vector3(0, 0.86, 0), new THREE.Vector3(0, 1, 0), { isHead: true });
+
+      const armLGrp = new THREE.Group(); armLGrp.position.set(-0.24, 0.76, 0.20);
+      armLGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.42), skin.clone()));
+      registerLimb('arm_l', 'Левая рука', armLGrp, new THREE.Vector3(-0.18, 0.76, 0.02), new THREE.Vector3(-1, 0, 0), { isArm: true, side: -1 });
+
+      const armRGrp = new THREE.Group(); armRGrp.position.set(0.24, 0.76, 0.20);
+      armRGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.42), skin.clone()));
+      registerLimb('arm_r', 'Правая рука', armRGrp, new THREE.Vector3(0.18, 0.76, 0.02), new THREE.Vector3(1, 0, 0), { isArm: true, side: 1 });
+
+      const legLGrp = new THREE.Group(); legLGrp.position.set(-0.09, 0.20, 0);
+      legLGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.40, 0.16), pants.clone()));
+      registerLimb('leg_l', 'Левая нога', legLGrp, new THREE.Vector3(-0.09, 0.38, 0), new THREE.Vector3(0, -1, 0), { isLeg: true, side: -1 });
+
+      const legRGrp = new THREE.Group(); legRGrp.position.set(0.09, 0.20, 0);
+      legRGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.40, 0.16), pants.clone()));
+      registerLimb('leg_r', 'Правая нога', legRGrp, new THREE.Vector3(0.09, 0.38, 0), new THREE.Vector3(0, -1, 0), { isLeg: true, side: 1 });
+    } else if (mobType === 'mc_pig') {
+      const pink = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.82 });
+      const snoutM = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.8 });
+      const eyeM = new THREE.MeshBasicMaterial({ color: 0x111827 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.62), pink.clone());
+      body.position.y = 0.36; body.userData.isMobTorso = true;
+      root.add(body); subParts.bodyMesh = body; subParts.bodyMat = body.material;
+
+      const headGrp = new THREE.Group(); headGrp.position.set(0, 0.44, 0.40);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), pink.clone());
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.11, 0.06), snoutM.clone()); snout.position.set(0, -0.04, 0.18);
+      const eL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.02), eyeM); eL.position.set(-0.09, 0.04, 0.165);
+      const eR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.02), eyeM); eR.position.set(0.09, 0.04, 0.165);
+      headGrp.add(head, snout, eL, eR);
+      registerLimb('head', 'Голова', headGrp, new THREE.Vector3(0, 0.42, 0.29), new THREE.Vector3(0, 0, 1), { isHead: true });
+
+      const legDefs = [
+        ['leg_fl', 'Передняя левая нога', -0.13, 0.20, -1],
+        ['leg_fr', 'Передняя правая нога', 0.13, 0.20, 1],
+        ['leg_bl', 'Задняя левая нога', -0.13, -0.20, -1],
+        ['leg_br', 'Задняя правая нога', 0.13, -0.20, 1]
+      ];
+      legDefs.forEach(([id, label, lx, lz, side]) => {
+        const lg = new THREE.Group(); lg.position.set(lx, 0.11, lz);
+        lg.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.12), pink.clone()));
+        registerLimb(id, label, lg, new THREE.Vector3(lx, 0.20, lz), new THREE.Vector3(0, -1, 0), { isLeg: true, side });
+      });
+    } else {
+      const wool = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95 });
+      const face = new THREE.MeshStandardMaterial({ color: 0xe2c4a8, roughness: 0.85 });
+      const eyeM = new THREE.MeshBasicMaterial({ color: 0x111827 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.64), wool.clone());
+      body.position.y = 0.40; body.userData.isMobTorso = true;
+      root.add(body); subParts.bodyMesh = body; subParts.bodyMat = body.material;
+
+      const headGrp = new THREE.Group(); headGrp.position.set(0, 0.52, 0.40);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.30), face.clone());
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.10, 0.26), wool.clone()); cap.position.set(0, 0.14, -0.03);
+      const eL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.02), eyeM); eL.position.set(-0.08, 0.03, 0.155);
+      const eR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.02), eyeM); eR.position.set(0.08, 0.03, 0.155);
+      headGrp.add(head, cap, eL, eR);
+      registerLimb('head', 'Голова', headGrp, new THREE.Vector3(0, 0.48, 0.30), new THREE.Vector3(0, 0, 1), { isHead: true });
+
+      const legDefs = [
+        ['leg_fl', 'Передняя левая нога', -0.14, 0.20, -1],
+        ['leg_fr', 'Передняя правая нога', 0.14, 0.20, 1],
+        ['leg_bl', 'Задняя левая нога', -0.14, -0.20, -1],
+        ['leg_br', 'Задняя правая нога', 0.14, -0.20, 1]
+      ];
+      legDefs.forEach(([id, label, lx, lz, side]) => {
+        const lg = new THREE.Group(); lg.position.set(lx, 0.12, lz);
+        lg.add(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.24, 0.11), face.clone()));
+        registerLimb(id, label, lg, new THREE.Vector3(lx, 0.22, lz), new THREE.Vector3(0, -1, 0), { isLeg: true, side });
+      });
+    }
+
+    const stasisRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.56, 0.018, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })
+    );
+    stasisRing.rotation.x = Math.PI / 2;
+    stasisRing.position.y = 0.48;
+    stasisRing.visible = false;
+    root.add(stasisRing);
+    subParts.stasisRing = stasisRing;
+
+    return { root, glowMat, subParts };
+  }
+
+  function spawnMinecraftEntity(shape, pos, isSpawned = true) {
+    const names = {
+      mc_flint: 'Зажигалка', mc_sword_diamond: 'Алмазный меч', mc_sword_iron: 'Железный меч', mc_sword_gold: 'Золотой меч',
+      mc_creeper: 'Крипер', mc_zombie: 'Зомби', mc_pig: 'Свинья', mc_sheep: 'Овца'
+    };
+    const isMob = MC_MOB_SHAPES.has(shape);
+    const built = isMob ? createMcMobMesh(shape) : createMcToolMesh(shape);
+    const root = built.root;
+    root.position.copy(pos);
+    const aura = new THREE.Mesh(
+      new THREE.SphereGeometry(isMob ? 0.62 : 0.38, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0, wireframe: true })
+    );
+    if (isMob) aura.position.y = 0.45;
+    root.add(aura);
+    interactGroup.add(root);
+    const legCount = isMob && built.subParts.legs ? built.subParts.legs.length : 0;
+    const armCount = isMob && built.subParts.limbParts ? built.subParts.limbParts.filter(p => p.isArm).length : 0;
+    const item = {
+      id: 'mc_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+      name: names[shape] || 'Предмет MC',
+      type: shape,
+      isMcMob: isMob,
+      isMcSword: shape.startsWith('mc_sword_'),
+      isSpawned,
+      mesh: root,
+      glowMat: built.glowMat,
+      aura,
+      subParts: built.subParts,
+      color: '#34d399',
+      scale: 1,
+      power: shape === 'mc_sword_diamond' ? 1.5 : (shape === 'mc_sword_gold' ? 1.2 : 1.0),
+      floating: false,
+      frozenInAir: false,
+      freezePos: pos.clone(),
+      totalLegs: legCount,
+      legsLeft: legCount,
+      armsLeft: armCount,
+      hasHead: true,
+      bleedTimer: 0,
+      dripAccum: 0,
+      openStumps: [],
+      active: false,
+      armed: false,
+      fuse: 0,
+      hp: isMob ? 3 : 10,
+      hurtTimer: 0,
+      aiTimer: 0.5 + Math.random() * 2.5,
+      aiDirX: 0,
+      aiDirZ: 0,
+      vel: new THREE.Vector3(),
+      angVel: new THREE.Vector3(),
+      homePos: pos.clone(),
+      floatPhase: Math.random() * 6.28
+    };
+    if (isMob && built.subParts.limbParts) {
+      built.subParts.limbParts.forEach(p => { p.mob = item; });
+    }
+    root.traverse((ch) => { if (ch.isMesh) { ch.userData.itemRef = item; if (ch !== aura) { ch.castShadow = true; ch.receiveShadow = true; } } });
+    interactiveItems.push(item);
+    return item;
+  }
+
+  // ==================== LIMB BY LIMB DISMEMBERMENT & VOXEL GORE ====================
+  const bloodPuddles = [];
+  const activeSpines = [];
+  let hoveredLimb = null;
+  let lastHoveredLimb = null;
+  let lastHoveredLimbTs = 0;
+  let pulledLimb = null;
+  const mobFreezeHold = { active: false, source: null, startMs: 0, item: null, done: false };
+
+  const goreMats = {
+    bloodDeep: new THREE.MeshStandardMaterial({ color: 0x450606, roughness: 0.08, metalness: 0.14 }),
+    bloodMid: new THREE.MeshStandardMaterial({ color: 0x7f0c0c, roughness: 0.10, metalness: 0.12 }),
+    bloodBright: new THREE.MeshStandardMaterial({ color: 0xb91313, roughness: 0.12, metalness: 0.10, emissive: 0x260303, emissiveIntensity: 0.25 }),
+    muscle: new THREE.MeshStandardMaterial({ color: 0x6b1010, roughness: 0.24, metalness: 0.05 }),
+    tendon: new THREE.MeshStandardMaterial({ color: 0xa63a3a, roughness: 0.28 }),
+    bone: new THREE.MeshStandardMaterial({ color: 0xeae2d3, roughness: 0.44 }),
+    cartilage: new THREE.MeshStandardMaterial({ color: 0xd4c3b0, roughness: 0.35 }),
+    marrow: new THREE.MeshStandardMaterial({ color: 0x5c0909, roughness: 0.15 })
+  };
+
+  function spawnBloodPuddle(x, z, radius = 0.32) {
+    const y = getFloorHeightAt(x, z) + 0.010;
+    const grp = new THREE.Group();
+    grp.position.set(x, y, z);
+
+    // Glossy organic multi-layered blood pool (dark viscous core + wet crimson rim + arterial splatter droplets)
+    const pool = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius * 1.06, 0.008, 14), goreMats.bloodMid);
+    pool.scale.set(1 + Math.random() * 0.25, 1, 0.85 + Math.random() * 0.3);
+    pool.rotation.y = Math.random() * Math.PI;
+    grp.add(pool);
+
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.62, radius * 0.68, 0.011, 12), goreMats.bloodDeep);
+    core.position.set((Math.random() - 0.5) * radius * 0.2, 0.002, (Math.random() - 0.5) * radius * 0.2);
+    grp.add(core);
+
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+      const dist = radius * (0.75 + Math.random() * 0.95);
+      const sz = radius * (0.14 + Math.random() * 0.24);
+      const drop = new THREE.Mesh(
+        new THREE.CylinderGeometry(sz, sz * 1.1, 0.007, 8),
+        k % 3 === 0 ? goreMats.bloodBright : goreMats.bloodMid
+      );
+      drop.scale.set(1.3 + Math.random() * 0.6, 1, 0.65 + Math.random() * 0.3);
+      drop.rotation.y = -a;
+      drop.position.set(Math.cos(a) * dist, 0.001, Math.sin(a) * dist);
+      grp.add(drop);
+    }
+    fxGroup.add(grp);
+    bloodPuddles.push(grp);
+    while (bloodPuddles.length > 32) {
+      const old = bloodPuddles.shift();
+      fxGroup.remove(old);
+    }
+  }
+
+  function spawnBloodBurst(worldPos, count = 26, intense = false, sprayDir = null) {
+    const baseDir = sprayDir ? sprayDir.clone().normalize() : new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < count; i++) {
+      const isBoneChip = intense && i < 3;
+      const isMeatChunk = intense && i >= 3 && i < 8;
+      let mesh;
+      if (isBoneChip) {
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.065, 0.028), goreMats.bone);
+      } else if (isMeatChunk) {
+        const ms = 0.045 + Math.random() * 0.04;
+        mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(ms, 0), i % 2 ? goreMats.muscle : goreMats.bloodDeep);
+      } else {
+        const sz = 0.024 + Math.random() * (intense ? 0.048 : 0.036);
+        const mat = i % 3 === 0 ? goreMats.bloodBright : (i % 3 === 1 ? goreMats.bloodMid : goreMats.bloodDeep);
+        mesh = new THREE.Mesh(new THREE.SphereGeometry(sz, 6, 5), mat);
+        mesh.scale.set(1, 1.35, 1);
+      }
+      mesh.position.copy(worldPos);
+      fxGroup.add(mesh);
+
+      const spread = intense ? 4.2 : 2.8;
+      const jetBoost = (i < count * 0.45) ? (intense ? 3.2 : 2.0) : 0.6;
+      const vel = new THREE.Vector3(
+        baseDir.x * jetBoost + (Math.random() - 0.5) * spread,
+        Math.max(0.6, baseDir.y * jetBoost) + (intense ? 1.6 : 1.0) + Math.random() * (intense ? 2.8 : 1.8),
+        baseDir.z * jetBoost + (Math.random() - 0.5) * spread
+      );
+      activeParticles.push({
+        mesh,
+        life: 0,
+        maxLife: (isBoneChip || isMeatChunk) ? (2.2 + Math.random() * 1.4) : (0.85 + Math.random() * 0.7),
+        type: (isBoneChip || isMeatChunk) ? 'gib' : 'blood',
+        vel
+      });
+    }
+  }
+
+  function addFleshStump(mob, part) {
+    const stump = new THREE.Group();
+    stump.position.copy(part.socketPos);
+    const r = part.isHead ? 0.145 : 0.088;
+
+    // Outer torn wound rim & wet blood collar
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.05, r * 1.18, r * 0.36, 10), goreMats.bloodDeep);
+    stump.add(rim);
+    const inner = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.78, r * 0.88, r * 0.50, 9), goreMats.bloodBright);
+    inner.position.y = r * 0.08;
+    stump.add(inner);
+
+    // Torn irregular muscle clumps around the socket
+    for (let m = 0; m < 6; m++) {
+      const a = (m / 6) * Math.PI * 2 + Math.random() * 0.4;
+      const clump = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(r * (0.28 + Math.random() * 0.16), 0),
+        m % 2 ? goreMats.muscle : goreMats.bloodMid
+      );
+      clump.position.set(Math.cos(a) * r * 0.62, r * (0.12 + Math.random() * 0.25), Math.sin(a) * r * 0.62);
+      clump.scale.set(1, 1.3 + Math.random() * 0.6, 1);
+      stump.add(clump);
+    }
+
+    // Splintered bone shaft + dark red marrow core
+    const bone = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.24, r * 0.31, r * 1.35, 7), goreMats.bone);
+    bone.position.y = r * 0.42;
+    bone.rotation.z = (Math.random() - 0.5) * 0.22;
+    const boneTip = new THREE.Mesh(new THREE.ConeGeometry(r * 0.22, r * 0.45, 6), goreMats.bone);
+    boneTip.position.set(0.01, r * 1.12, 0);
+    boneTip.rotation.z = -0.25;
+    const marrow = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.14, r * 0.14, r * 0.25, 6), goreMats.marrow);
+    marrow.position.y = r * 1.02;
+    stump.add(bone, boneTip, marrow);
+
+    // Hanging torn veins/tendons & blood streaks down torso
+    for (let t = 0; t < 3; t++) {
+      const a = t * 2.1 + Math.random() * 0.5;
+      const tend = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.007, r * (1.1 + Math.random() * 0.6), 5), goreMats.tendon);
+      tend.position.set(Math.cos(a) * r * 0.5, r * 0.45, Math.sin(a) * r * 0.5);
+      tend.rotation.set((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5);
+      stump.add(tend);
+    }
+
+    const up = new THREE.Vector3(0, 1, 0);
+    const dir = part.stumpDir.clone().normalize();
+    if (Math.abs(dir.dot(up)) < 0.999) {
+      stump.quaternion.setFromUnitVectors(up, dir);
+    } else if (dir.y < 0) {
+      stump.rotation.x = Math.PI;
+    }
+    stump.traverse((ch) => { if (ch.isMesh) { ch.userData.itemRef = mob; ch.userData.isMobTorso = true; ch.castShadow = true; } });
+    mob.mesh.add(stump);
+    mob.openStumps.push({ pos: part.socketPos.clone(), dir: part.stumpDir.clone() });
+  }
+
+  function createPhysicsSpine(ownerItem, anchorLocal, startWorldPos, pullDirWorld, numNodes = 8) {
+    const segLen = 0.082;
+    const nodes = [];
+    const meshes = [];
+    const links = [];
+    const grp = new THREE.Group();
+    const initDir = pullDirWorld ? pullDirWorld.clone().normalize().negate() : new THREE.Vector3(0, -1, 0);
+
+    for (let i = 0; i < numNodes; i++) {
+      const p = startWorldPos.clone().addScaledVector(initDir, i * segLen);
+      // Slight initial whip velocity so the spine visibly whips & dangles the instant it snaps free!
+      const prev = p.clone().add(new THREE.Vector3(
+        (Math.random() - 0.5) * 0.018 * i,
+        0.012 * i,
+        (Math.random() - 0.5) * 0.018 * i
+      ));
+      nodes.push({ pos: p, prev });
+
+      if (i > 0) {
+        const scaleW = Math.max(0.45, 1 - (i - 1) * 0.075);
+        const vGrp = new THREE.Group();
+        if (i < numNodes - 1) {
+          const vBody = new THREE.Mesh(new THREE.CylinderGeometry(0.044 * scaleW, 0.046 * scaleW, 0.044, 7), goreMats.bone);
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.040 * scaleW, 0.040 * scaleW, 0.018, 7), goreMats.cartilage);
+          disc.position.y = -0.028;
+          const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.024 * scaleW, 0.038, 0.068 * scaleW), goreMats.bone);
+          ridge.position.set(0, 0, -0.048 * scaleW);
+          const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.052 * scaleW, 0.018, 0.020 * scaleW), goreMats.bone);
+          wingL.position.set(-0.044 * scaleW, 0, -0.012);
+          const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.052 * scaleW, 0.018, 0.020 * scaleW), goreMats.bone);
+          wingR.position.set(0.044 * scaleW, 0, -0.012);
+          vGrp.add(vBody, disc, ridge, wingL, wingR);
+          if (i % 2 === 1) {
+            const shred = new THREE.Mesh(new THREE.ConeGeometry(0.020 * scaleW, 0.085, 5), goreMats.muscle);
+            shred.position.set((i % 4 === 1 ? -1 : 1) * 0.040 * scaleW, -0.025, 0.018);
+            shred.rotation.x = Math.PI;
+            vGrp.add(shred);
+          }
+        } else {
+          // Bloody dangling tip at end of spine
+          const tail = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.13, 6), goreMats.bloodBright);
+          tail.rotation.x = Math.PI;
+          vGrp.add(tail);
+        }
+        vGrp.traverse(c => { if (c.isMesh) c.castShadow = true; });
+        grp.add(vGrp);
+        meshes.push(vGrp);
+
+        // Flexible bloody spinal cord segment connecting node i-1 and node i
+        const cord = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.022 * scaleW, 0.025 * scaleW, 1, 6),
+          i % 2 === 0 ? goreMats.bloodDeep : goreMats.bloodMid
+        );
+        grp.add(cord);
+        links.push(cord);
+      }
+    }
+
+    fxGroup.add(grp);
+    const sim = { ownerItem, anchorLocal: anchorLocal.clone(), segLen, nodes, meshes, links, grp };
+    activeSpines.push(sim);
+    return sim;
+  }
+
+  function updatePhysicsSpines(dt) {
+    if (activeSpines.length === 0) return;
+    const gravY = -12.5 * dt * dt;
+    const upAxis = new THREE.Vector3(0, 1, 0);
+    const tmpDir = new THREE.Vector3();
+    const tmpQ = new THREE.Quaternion();
+
+    for (let s = activeSpines.length - 1; s >= 0; s--) {
+      const sp = activeSpines[s];
+      if (!sp.ownerItem || !interactiveItems.includes(sp.ownerItem)) {
+        fxGroup.remove(sp.grp);
+        activeSpines.splice(s, 1);
+        continue;
+      }
+
+      // Pin node 0 directly to the severed head's neck socket in world space
+      sp.ownerItem.mesh.updateMatrixWorld(true);
+      const headAnchorW = sp.anchorLocal.clone().applyMatrix4(sp.ownerItem.mesh.matrixWorld);
+      sp.nodes[0].pos.copy(headAnchorW);
+      sp.nodes[0].prev.copy(headAnchorW);
+
+      // Verlet integration for nodes 1..N-1 (real momentum, swing, gravity & air drag!)
+      for (let i = 1; i < sp.nodes.length; i++) {
+        const n = sp.nodes[i];
+        const vx = (n.pos.x - n.prev.x) * 0.94;
+        const vy = (n.pos.y - n.prev.y) * 0.94;
+        const vz = (n.pos.z - n.prev.z) * 0.94;
+        n.prev.copy(n.pos);
+        n.pos.x += vx;
+        n.pos.y += vy + gravY;
+        n.pos.z += vz;
+      }
+
+      // 5 constraint relaxation passes for smooth flexible spine + floor collision
+      for (let iter = 0; iter < 5; iter++) {
+        sp.nodes[0].pos.copy(headAnchorW);
+        for (let i = 1; i < sp.nodes.length; i++) {
+          const a = sp.nodes[i - 1].pos;
+          const b = sp.nodes[i].pos;
+          tmpDir.subVectors(b, a);
+          const dist = tmpDir.length() || 0.0001;
+          const diff = (dist - sp.segLen) / dist;
+          if (i === 1) {
+            b.addScaledVector(tmpDir, -diff);
+          } else {
+            a.addScaledVector(tmpDir, diff * 0.38);
+            b.addScaledVector(tmpDir, -diff * 0.62);
+          }
+          // Floor collision so dangling spine curls & drags naturally on the ground!
+          const fy = getFloorHeightAt(b.x, b.z) + 0.042;
+          if (b.y < fy) {
+            b.y = fy;
+            sp.nodes[i].prev.x += (b.x - sp.nodes[i].prev.x) * 0.25;
+            sp.nodes[i].prev.z += (b.z - sp.nodes[i].prev.z) * 0.25;
+          }
+        }
+      }
+
+      // Sync 3D vertebrae & elastic bloody cord segments to physics nodes
+      for (let i = 1; i < sp.nodes.length; i++) {
+        const a = sp.nodes[i - 1].pos;
+        const b = sp.nodes[i].pos;
+        tmpDir.subVectors(a, b);
+        const len = Math.max(0.01, tmpDir.length());
+        tmpDir.divideScalar(len);
+        if (Math.abs(tmpDir.dot(upAxis)) < 0.999) tmpQ.setFromUnitVectors(upAxis, tmpDir);
+        else if (tmpDir.y < 0) tmpQ.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+        else tmpQ.identity();
+
+        const vMesh = sp.meshes[i - 1];
+        vMesh.position.copy(b);
+        vMesh.quaternion.copy(tmpQ);
+
+        const link = sp.links[i - 1];
+        link.position.copy(a).add(b).multiplyScalar(0.5);
+        link.scale.set(1, len * 1.08, 1);
+        link.quaternion.copy(tmpQ);
+      }
+    }
+  }
+
+  function findTargetLimb(ndcX = 0, ndcY = 0) {
+    _v2d.set(ndcX, ndcY);
+    raycaster.setFromCamera(_v2d, camera);
+    const hits = raycaster.intersectObjects(interactGroup.children, true);
+    for (const hit of hits) {
+      if (hit.distance > 9.0) continue;
+      if (hit.object.userData.isMobTorso) return null;
+      const lp = hit.object.userData.limbPart;
+      if (lp && !lp.detached && lp.mob && lp.mob.frozenInAir) return lp;
+    }
+    return null;
+  }
+
+  function setLimbHighlight(part, active) {
+    if (!part || !part.group) return;
+    part.group.traverse((ch) => {
+      if (ch.isMesh && ch.material && ch.material.emissive) {
+        ch.material.emissive.setHex(active ? 0xdc2626 : 0x000000);
+        ch.material.emissiveIntensity = active ? 0.55 : 0;
+      }
+    });
+  }
+
+  function startPullLimb(part) {
+    if (!part || part.detached || !part.mob || !part.mob.frozenInAir) return false;
+    if (pulledLimb) cancelPullLimb();
+    const stretchGroup = new THREE.Group();
+    const stretchCord = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.048, 1, 7), goreMats.bloodDeep);
+    stretchGroup.add(stretchCord);
+
+    // Multi-strand elastic torn tendons ("Cheese Pull" effect)
+    const strands = [];
+    const strandOffsets = [
+      new THREE.Vector3(0.045, 0, 0.035),
+      new THREE.Vector3(-0.045, 0, 0.035),
+      new THREE.Vector3(0.035, 0, -0.045),
+      new THREE.Vector3(-0.040, 0, -0.040)
+    ];
+    strandOffsets.forEach((off, idx) => {
+      const sMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.011, 0.016, 1, 5),
+        idx % 2 === 0 ? goreMats.bloodBright : goreMats.tendon
+      );
+      stretchGroup.add(sMesh);
+      strands.push({ mesh: sMesh, offset: off });
+    });
+
+    const spineNodes = [];
+    if (part.isHead) {
+      for (let i = 0; i < 6; i++) {
+        const vb = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.048, 0.042, 7), goreMats.bone);
+        stretchGroup.add(vb);
+        spineNodes.push(vb);
+      }
+    }
+    fxGroup.add(stretchGroup);
+    pulledLimb = {
+      mob: part.mob,
+      part,
+      stretchGroup,
+      stretchCord,
+      strands,
+      spineNodes,
+      pullDist: 0,
+      lastSoundTs: 0,
+      threshold: part.isHead ? 0.58 : 0.46
+    };
+    sfx.grab();
+    setLimbHighlight(part, true);
+    showToast(`🩸 Тяните «${part.label}» в сторону, чтобы оторвать!`, 1300);
+    return true;
+  }
+
+  function cancelPullLimb() {
+    if (!pulledLimb) return;
+    const { mob, part, stretchGroup } = pulledLimb;
+    fxGroup.remove(stretchGroup);
+    if (!part.detached) {
+      part.group.position.copy(part.origPos);
+      setLimbHighlight(part, false);
+    }
+    if (mob && mob.frozenInAir) mob.mesh.position.copy(mob.freezePos);
+    pulledLimb = null;
+  }
+
+  function tearOffLimb(pl) {
+    const { mob, part, stretchGroup } = pl;
+    part.detached = true;
+    fxGroup.remove(stretchGroup);
+    pulledLimb = null;
+    hoveredLimb = null;
+    lastHoveredLimb = null;
+    setLimbHighlight(part, false);
+
+    mob.mesh.updateMatrixWorld(true);
+    const socketWorld = part.socketPos.clone().applyMatrix4(mob.mesh.matrixWorld);
+    const limbWorldPos = new THREE.Vector3();
+    const limbWorldQuat = new THREE.Quaternion();
+    part.group.getWorldPosition(limbWorldPos);
+    part.group.getWorldQuaternion(limbWorldQuat);
+
+    mob.mesh.remove(part.group);
+    addFleshStump(mob, part);
+
+    if (part.isHead) {
+      mob.hasHead = false;
+      mob.armed = false;
+    } else if (part.isLeg) {
+      mob.legsLeft = Math.max(0, mob.legsLeft - 1);
+    } else if (part.isArm) {
+      mob.armsLeft = Math.max(0, mob.armsLeft - 1);
+    }
+    mob.bleedTimer = 7.5;
+    mob.hurtTimer = 0.45;
+    if (mob.frozenInAir) mob.mesh.position.copy(mob.freezePos);
+
+    const sevRoot = new THREE.Group();
+    sevRoot.position.copy(limbWorldPos);
+    sevRoot.quaternion.copy(limbWorldQuat);
+    part.group.position.set(0, 0, 0);
+    part.group.rotation.set(0, 0, 0);
+    sevRoot.add(part.group);
+
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.25, emissive: 0x3b0808, emissiveIntensity: 0.35 });
+    const boneCap = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: 0xf5f5f4, roughness: 0.45 }));
+    const fleshCap = new THREE.Mesh(new THREE.BoxGeometry(part.isHead ? 0.17 : 0.11, 0.04, part.isHead ? 0.17 : 0.11), capMat);
+    if (part.isHead) {
+      fleshCap.position.set(0, -0.17, 0);
+      sevRoot.add(fleshCap);
+    } else {
+      fleshCap.position.set(0, part.isLeg ? 0.11 : 0, part.isArm ? -0.20 : 0);
+      boneCap.position.copy(fleshCap.position);
+      sevRoot.add(fleshCap, boneCap);
+    }
+
+    const aura = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0, wireframe: true })
+    );
+    sevRoot.add(aura);
+    interactGroup.add(sevRoot);
+
+    const sevItem = {
+      id: 'limb_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+      name: part.isHead ? `${part.label} + позвоночник (${mob.name})` : `${part.label} (${mob.name})`,
+      type: 'severed_limb',
+      isSpawned: true,
+      isSeveredLimb: true,
+      sliceable: false,
+      mesh: sevRoot,
+      glowMat: capMat,
+      aura,
+      color: '#dc2626',
+      scale: 1,
+      power: 1,
+      floating: false,
+      active: false,
+      vel: new THREE.Vector3(),
+      angVel: new THREE.Vector3(),
+      homePos: limbWorldPos.clone(),
+      floatPhase: Math.random() * 6.28
+    };
+    sevRoot.traverse((ch) => {
+      if (ch.isMesh) {
+        ch.userData.itemRef = sevItem;
+        delete ch.userData.limbPart;
+      }
+    });
+    interactiveItems.push(sevItem);
+
+    const sprayDir = limbWorldPos.clone().sub(socketWorld).normalize();
+    if (part.isHead) {
+      sevRoot.updateMatrixWorld(true);
+      const neckAnchorW = new THREE.Vector3(0, -0.17, 0).applyMatrix4(sevRoot.matrixWorld);
+      createPhysicsSpine(sevItem, new THREE.Vector3(0, -0.17, 0), neckAnchorW, sprayDir, 8);
+    }
+    spawnBloodBurst(socketWorld, part.isHead ? 42 : 28, true, sprayDir);
+    spawnBloodPuddle(socketWorld.x, socketWorld.z, part.isHead ? 0.48 : 0.34);
+    sfx.limbRip(part.isHead);
+    player.shake = Math.max(player.shake, part.isHead ? 0.11 : 0.065);
+
+    grabItem(sevItem);
+    showToast(part.isHead ? `💀 Голова вырвана с позвоночником!` : `🩸 Оторвано: ${part.label}!`, 1700);
+  }
+
+  function completeMobFreezeToggle(mob) {
+    if (!mob || !mob.isMcMob) return;
+    if (!mob.frozenInAir) {
+      mob.frozenInAir = true;
+      mob.freezePos.copy(mob.mesh.position);
+      mob.vel.set(0, 0, 0);
+      mob.angVel.set(0, 0, 0);
+      mob.mesh.rotation.x = 0;
+      mob.mesh.rotation.z = 0;
+      if (mob.subParts && mob.subParts.stasisRing) mob.subParts.stasisRing.visible = true;
+      if (heldItem === mob) releaseItem(false);
+      if (heldItem2 === mob) releaseItem2(false);
+      sfx.freezeMob(true);
+      showToast(`🧊 ${mob.name} завис в воздухе! Хватайте и тяните конечности!`, 2200);
+    } else {
+      mob.frozenInAir = false;
+      if (mob.subParts && mob.subParts.stasisRing) mob.subParts.stasisRing.visible = false;
+      if (heldItem === mob) releaseItem(false);
+      if (heldItem2 === mob) releaseItem2(false);
+      sfx.freezeMob(false);
+      if (!mob.hasHead) showToast(`💀 ${mob.name} отпущен — без головы он не встанет`, 1800);
+      else if (mob.legsLeft === 0) showToast(`🩸 ${mob.name} отпущен — без ног он не сможет ходить!`, 1800);
+      else if (mob.legsLeft < mob.totalLegs) showToast(`🩸 ${mob.name} отпущен — хромает (${mob.legsLeft}/${mob.totalLegs} ног)`, 1800);
+      else showToast(`🔓 ${mob.name} снова свободен!`, 1400);
+    }
+  }
+
   function setSpawnPlacement(shape) {
     if (spawner.ghostMesh) {
       scene.remove(spawner.ghostMesh);
@@ -992,16 +2020,37 @@
     }
     spawner.activeShape = shape;
     if (!shape) return;
+    const isMcBlock = MC_BLOCK_SHAPES.has(shape) || shape === 'mc_break';
+    const geo = isMcBlock ? new THREE.BoxGeometry(1.02, 1.02, 1.02) : makeSpawnGeo(shape);
+    const col = shape === 'mc_break' ? 0xf87171 : 0x34d399;
     spawner.ghostMesh = new THREE.Mesh(
-      makeSpawnGeo(shape),
-      new THREE.MeshBasicMaterial({ color: 0x34d399, wireframe: true, transparent: true, opacity: 0.78 })
+      geo,
+      new THREE.MeshBasicMaterial({ color: col, wireframe: true, transparent: true, opacity: 0.82 })
     );
     scene.add(spawner.ghostMesh);
-    showToast('✊ Сожмите кулак или тапните для спавна!', 1600);
+    if (shape === 'mc_break') showToast('✊ Сожмите кулак чтобы сломать блок!', 1600);
+    else if (MC_BLOCK_SHAPES.has(shape)) showToast('✊ Сожмите кулак чтобы поставить блок!', 1600);
+    else showToast('✊ Сожмите кулак или тапните для спавна!', 1600);
   }
 
   function spawnObjectAt(shape, pos) {
     if (!shape) return;
+    if (shape === 'mc_break') {
+      const ix = Math.round(pos.x), iy = Math.max(0, Math.round(pos.y - 0.5)), iz = Math.round(pos.z);
+      if (!removeMcBlock(ix, iy, iz)) showToast('Наведитесь на поставленный блок', 1000);
+      return;
+    }
+    if (MC_BLOCK_SHAPES.has(shape)) {
+      const ix = Math.round(pos.x), iy = Math.max(0, Math.round(pos.y - 0.5)), iz = Math.round(pos.z);
+      placeMcBlock(shape, ix, iy, iz);
+      return;
+    }
+    if (MC_MOB_SHAPES.has(shape) || MC_TOOL_SHAPES.has(shape)) {
+      const ent = spawnMinecraftEntity(shape, pos.clone(), true);
+      sfx.grab();
+      showToast(`✨ Заспавнен: ${ent.name}!`, 1200);
+      return;
+    }
     const colHex = shape === 'bomb' ? '#ef4444' : spawnPalette[Math.floor(Math.random() * spawnPalette.length)];
     const col = new THREE.Color(colHex);
     const root = new THREE.Group();
@@ -1020,6 +2069,7 @@
     } else {
       const body = new THREE.Mesh(makeSpawnGeo(shape), glowMat);
       root.add(body);
+      subParts.sliceMesh = body;
     }
 
     const aura = new THREE.Mesh(
@@ -1043,6 +2093,9 @@
       armed: false,
       fuse: 0,
       isSpawned: true,
+      sliceable: shape !== 'bomb',
+      sliceMesh: subParts.sliceMesh || null,
+      sliceDepth: 0,
       mesh: root,
       glowMat,
       aura,
@@ -1249,7 +2302,14 @@
   // ==================== INTERACTIVE OBJECTS (PISTOL, BRUSH+BUCKET, BOMB, LAMP, BOOMBOX, ORB) ====================
   let interactiveItems = [];
   let heldItem = null;
+  let heldItem2 = null;
   let hoveredItem = null;
+  let lastHoveredItem = null;
+  let lastHoveredTs = 0;
+  const mcBlocksGroup = new THREE.Group();
+  scene.add(mcBlocksGroup);
+  const mcBlocks = new Map();
+  const activeTntFuses = [];
   let currentLocation = 'house';
   let envAnimators = [];
   let activeParticles = [];
@@ -1268,9 +2328,22 @@
     interactiveItems = [];
     bullets = [];
     heldItem = null;
+    heldItem2 = null;
+    if (typeof cancelPullLimb === 'function') cancelPullLimb();
+    if (typeof bloodPuddles !== 'undefined') bloodPuddles.length = 0;
+    if (typeof activeSpines !== 'undefined') activeSpines.length = 0;
     hoveredItem = null;
     closeVRMenu();
     stopBoombox();
+    if (currentLocation === 'minecraft') {
+      spawnMinecraftEntity('mc_sword_diamond', new THREE.Vector3(-1.1, 0.55, 1.5), false);
+      spawnMinecraftEntity('mc_flint', new THREE.Vector3(1.1, 0.55, 1.5), false);
+      spawnMinecraftEntity('mc_creeper', new THREE.Vector3(-1.8, 0.22, -0.8), false);
+      spawnMinecraftEntity('mc_zombie', new THREE.Vector3(1.6, 0.22, -0.6), false);
+      spawnMinecraftEntity('mc_pig', new THREE.Vector3(-0.4, 0.22, -2.1), false);
+      spawnMinecraftEntity('mc_sheep', new THREE.Vector3(2.8, 0.22, 0.8), false);
+      return;
+    }
 
     const defs = [
       { id: 'pistol', name: 'Пистолет', type: 'pistol', color: '#38bdf8', pos: new THREE.Vector3(-1.35, 1.05, 0.3), scale: 1.0, power: 0.8, active: false, floating: false },
@@ -1389,6 +2462,9 @@
   function buildLocation(locId) {
     currentLocation = locId;
     clearGroup(envGroup);
+    clearGroup(mcBlocksGroup);
+    mcBlocks.clear();
+    activeTntFuses.length = 0;
     envAnimators = [];
     surfaceBoxes = [];
 
@@ -1403,8 +2479,11 @@
     if (locId === 'house') {
       scene.background = new THREE.Color(0x1f2937);
       scene.fog = new THREE.FogExp2(0x1f2937, 0.025);
-      ambientLight.color.setHex(0xffedd5); ambientLight.intensity = 0.72;
-      dirLight.color.setHex(0xfff7ed); dirLight.intensity = 0.9;
+      renderer.toneMappingExposure = 1.14;
+      ambientLight.color.setHex(0xffedd5); ambientLight.intensity = 0.20;
+      hemiLight.color.setHex(0xfff4e0); hemiLight.groundColor.setHex(0x5c402c); hemiLight.intensity = 0.56;
+      dirLight.color.setHex(0xfff7e6); dirLight.intensity = 0.96; dirLight.position.set(5, 10, 4);
+      rimLight.color.setHex(0xbae6fd); rimLight.intensity = 0.24;
 
       // Hardwood floor
       const floor = new THREE.Mesh(
@@ -1480,8 +2559,11 @@
     } else if (locId === 'lab') {
       scene.background = new THREE.Color(0x070d1b);
       scene.fog = new THREE.FogExp2(0x070d1b, 0.032);
-      ambientLight.color.setHex(0x88b4ff); ambientLight.intensity = 0.65;
-      dirLight.color.setHex(0xdbeafe); dirLight.intensity = 0.9;
+      renderer.toneMappingExposure = 1.12;
+      ambientLight.color.setHex(0x60a5fa); ambientLight.intensity = 0.18;
+      hemiLight.color.setHex(0x93c5fd); hemiLight.groundColor.setHex(0x132038); hemiLight.intensity = 0.52;
+      dirLight.color.setHex(0xe0f2fe); dirLight.intensity = 0.98; dirLight.position.set(6, 12, 6);
+      rimLight.color.setHex(0x38bdf8); rimLight.intensity = 0.34;
 
       const floor = new THREE.Mesh(
         new THREE.PlaneGeometry(40, 40),
@@ -1511,8 +2593,11 @@
     } else if (locId === 'forest') {
       scene.background = new THREE.Color(0x06101c);
       scene.fog = new THREE.FogExp2(0x06101c, 0.04);
-      ambientLight.color.setHex(0x64748b); ambientLight.intensity = 0.6;
-      dirLight.color.setHex(0xbfdbfe); dirLight.intensity = 0.75;
+      renderer.toneMappingExposure = 1.15;
+      ambientLight.color.setHex(0x475569); ambientLight.intensity = 0.20;
+      hemiLight.color.setHex(0x93c5fd); hemiLight.groundColor.setHex(0x1b3324); hemiLight.intensity = 0.52;
+      dirLight.color.setHex(0xdbeafe); dirLight.intensity = 0.92; dirLight.position.set(-7, 13, 6);
+      rimLight.color.setHex(0xfb923c); rimLight.intensity = 0.28;
 
       const ground = new THREE.Mesh(
         new THREE.CircleGeometry(32, 32),
@@ -1549,8 +2634,11 @@
     } else if (locId === 'space') {
       scene.background = new THREE.Color(0x02040a);
       scene.fog = new THREE.FogExp2(0x02040a, 0.015);
-      ambientLight.color.setHex(0x94a3b8); ambientLight.intensity = 0.6;
-      dirLight.color.setHex(0xe0e7ff); dirLight.intensity = 1.0;
+      renderer.toneMappingExposure = 1.14;
+      ambientLight.color.setHex(0x64748b); ambientLight.intensity = 0.20;
+      hemiLight.color.setHex(0xa5b4fc); hemiLight.groundColor.setHex(0x111a2e); hemiLight.intensity = 0.44;
+      dirLight.color.setHex(0xe0e7ff); dirLight.intensity = 1.05; dirLight.position.set(10, 12, 8);
+      rimLight.color.setHex(0x818cf8); rimLight.intensity = 0.35;
 
       const deck = new THREE.Mesh(
         new THREE.CylinderGeometry(9.5, 10.2, 0.4, 24),
@@ -1582,8 +2670,11 @@
     } else if (locId === 'island') {
       scene.background = new THREE.Color(0x2a1437);
       scene.fog = new THREE.FogExp2(0x3b1742, 0.022);
-      ambientLight.color.setHex(0xfdba74); ambientLight.intensity = 0.78;
-      dirLight.color.setHex(0xfb923c); dirLight.intensity = 1.05;
+      renderer.toneMappingExposure = 1.10;
+      ambientLight.color.setHex(0xfdba74); ambientLight.intensity = 0.20;
+      hemiLight.color.setHex(0xfed7aa); hemiLight.groundColor.setHex(0x4a2535); hemiLight.intensity = 0.54;
+      dirLight.color.setHex(0xffa95c); dirLight.intensity = 1.02; dirLight.position.set(4, 11, -10);
+      rimLight.color.setHex(0xf472b6); rimLight.intensity = 0.28;
 
       const sand = new THREE.Mesh(
         new THREE.CylinderGeometry(8.5, 11, 0.7, 24),
@@ -1603,6 +2694,76 @@
       sun.position.set(0, 5.5, -38);
       envGroup.add(sun);
       envAnimators.push((t) => { ocean.position.y = -0.32 + Math.sin(t * 1.4) * 0.05; });
+    } else if (locId === 'minecraft') {
+      scene.background = new THREE.Color(0x74b3f7);
+      scene.fog = new THREE.Fog(0x96c6fa, 22, 52);
+      renderer.toneMappingExposure = 1.05;
+      ambientLight.color.setHex(0xdbeafe); ambientLight.intensity = 0.14;
+      hemiLight.color.setHex(0xd8ecff); hemiLight.groundColor.setHex(0x3d5e2f); hemiLight.intensity = 0.58;
+      dirLight.color.setHex(0xfff6dd); dirLight.intensity = 0.94; dirLight.position.set(12, 18, 9);
+      rimLight.color.setHex(0x93c5fd); rimLight.intensity = 0.20;
+      player.pos.set(0, 1.72, 4.8);
+
+      const blockGeo = new THREE.BoxGeometry(1, 1, 1);
+      const dummy = new THREE.Object3D();
+      const grassCoords = [];
+      for (let gx = -13; gx <= 13; gx++) {
+        for (let gz = -13; gz <= 13; gz++) {
+          grassCoords.push([gx, -0.5, gz]);
+          const dist = Math.hypot(gx, gz);
+          if (dist > 8.5) {
+            const h = Math.floor(Math.max(0, Math.sin(gx * 0.45) * Math.cos(gz * 0.45) * 2.4 + 0.8));
+            for (let y = 0; y < h; y++) grassCoords.push([gx, y + 0.5, gz]);
+          }
+        }
+      }
+      const grassInst = new THREE.InstancedMesh(blockGeo, getMcBlockMat('mc_grass'), grassCoords.length);
+      grassInst.receiveShadow = true;
+      grassCoords.forEach(([x, y, z], idx) => {
+        dummy.position.set(x, y, z); dummy.updateMatrix(); grassInst.setMatrixAt(idx, dummy.matrix);
+      });
+      grassInst.instanceMatrix.needsUpdate = true;
+      envGroup.add(grassInst);
+
+      const treeSpots = [[-6, -5], [6, -6], [-8, 3], [8, 2], [0, -9], [-5, 7], [7, -1]];
+      const logCoords = [], leafCoords = [];
+      treeSpots.forEach(([tx, tz]) => {
+        for (let ty = 0; ty < 4; ty++) logCoords.push([tx, ty + 0.5, tz]);
+        for (let lx = -2; lx <= 2; lx++) for (let lz = -2; lz <= 2; lz++) for (let ly = 3; ly <= 4; ly++) {
+          if (Math.abs(lx) === 2 && Math.abs(lz) === 2 && ly === 4) continue;
+          if (lx === 0 && lz === 0 && ly === 3) continue;
+          leafCoords.push([tx + lx, ly + 0.5, tz + lz]);
+        }
+        for (let lx = -1; lx <= 1; lx++) for (let lz = -1; lz <= 1; lz++) leafCoords.push([tx + lx, 5.5, tz + lz]);
+      });
+      const logInst = new THREE.InstancedMesh(blockGeo, getMcBlockMat('mc_log'), logCoords.length);
+      logCoords.forEach(([x, y, z], idx) => { dummy.position.set(x, y, z); dummy.updateMatrix(); logInst.setMatrixAt(idx, dummy.matrix); });
+      logInst.instanceMatrix.needsUpdate = true;
+      const leafInst = new THREE.InstancedMesh(blockGeo, getMcBlockMat('mc_leaves'), leafCoords.length);
+      leafCoords.forEach(([x, y, z], idx) => { dummy.position.set(x, y, z); dummy.updateMatrix(); leafInst.setMatrixAt(idx, dummy.matrix); });
+      leafInst.instanceMatrix.needsUpdate = true;
+      envGroup.add(logInst, leafInst);
+
+      const mcSun = new THREE.Mesh(new THREE.BoxGeometry(5.5, 5.5, 0.5), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      mcSun.position.set(14, 20, -30);
+      envGroup.add(mcSun);
+      const clouds = [];
+      const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+      for (let i = 0; i < 6; i++) {
+        const cl = new THREE.Mesh(new THREE.BoxGeometry(4 + (i % 3) * 2, 0.7, 2.5 + (i % 2) * 1.5), cloudMat);
+        cl.position.set(-22 + i * 9, 13 + (i % 2) * 1.5, -14 + (i % 3) * 8);
+        envGroup.add(cl);
+        clouds.push(cl);
+      }
+      envAnimators.push((t) => {
+        clouds.forEach((c, idx) => { c.position.x = -24 + (((t * 0.45 + idx * 9) % 48)); });
+      });
+
+      placeMcBlock('mc_planks', -3, 0, -2, true);
+      placeMcBlock('mc_planks', -2, 0, -2, true);
+      placeMcBlock('mc_diamond_ore', -3, 1, -2, true);
+      placeMcBlock('mc_tnt', 2, 0, -2, true);
+      placeMcBlock('mc_cobble', 3, 0, -2, true);
     }
 
     createInteractiveObjects();
@@ -1657,9 +2818,22 @@
       });
     }
 
+    if (currentLocation === 'minecraft' && mcBlocks.size > 0) {
+      const toBreak = [], toChain = [];
+      mcBlocks.forEach((blk) => {
+        const d = Math.hypot(blk.ix - pos.x, (blk.iy + 0.5) - pos.y, blk.iz - pos.z);
+        if (d < 3.4) {
+          if (blk.type === 'mc_tnt' && !blk.igniting) toChain.push(blk);
+          else if (!blk.igniting) toBreak.push(blk);
+        }
+      });
+      toBreak.forEach(b => removeMcBlock(b.ix, b.iy, b.iz, true));
+      toChain.forEach(b => igniteMcTntBlock(b.ix, b.iy, b.iz));
+    }
+
     // Blast all nearby objects!
     interactiveItems.forEach(other => {
-      if (other === heldItem) return;
+      if (other === heldItem || other === heldItem2) return;
       const diff = other.mesh.position.clone().sub(pos);
       const dist = Math.max(0.4, diff.length());
       if (dist < 6.5) {
@@ -1690,6 +2864,72 @@
   function useItem(item) {
     if (!item) {
       showToast('Возьмите предмет или наведитесь на него');
+      return;
+    }
+    if (item.type === 'mc_flint') {
+      sfx.mcFlint();
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+      const sparkOrigin = item.mesh.position.clone().addScaledVector(fwd, 0.22);
+      for (let s = 0; s < 8; s++) {
+        const sp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: s % 2 ? 0xfef08a : 0xf97316 }));
+        sp.position.copy(sparkOrigin);
+        fxGroup.add(sp);
+        activeParticles.push({ mesh: sp, life: 0, maxLife: 0.35, type: 'spark', vel: new THREE.Vector3((Math.random() - 0.5) * 3.5, 1.5 + Math.random() * 2.5, (Math.random() - 0.5) * 3.5) });
+      }
+      let ignited = false;
+      mcBlocks.forEach((blk) => {
+        if (ignited || blk.type !== 'mc_tnt' || blk.igniting) return;
+        const d = Math.hypot(blk.ix - sparkOrigin.x, (blk.iy + 0.5) - sparkOrigin.y, blk.iz - sparkOrigin.z);
+        if (d < 3.8) ignited = igniteMcTntBlock(blk.ix, blk.iy, blk.iz);
+      });
+      if (!ignited) {
+        const creeper = interactiveItems.find(it => it.type === 'mc_creeper' && !it.armed && it.mesh.position.distanceTo(sparkOrigin) < 3.8);
+        if (creeper) {
+          creeper.armed = true; creeper.fuse = 2.0; sfx.mcHiss();
+          showToast('💚 Крипер зашипел! Сейчас рванёт!', 1500);
+          ignited = true;
+        }
+      }
+      if (!ignited) showToast('🔥 Искра! Поднесите ближе к Динамиту или Криперу', 1200);
+      return;
+    }
+    if (item.isMcSword) {
+      sfx.mcSword();
+      item.mesh.rotation.x -= 0.75;
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+      const hitCenter = item.mesh.position.clone().addScaledVector(fwd, 0.85);
+      let hitSomething = false;
+      interactiveItems.forEach(other => {
+        if (other === item || other === heldItem || other === heldItem2) return;
+        if (other.mesh.position.distanceTo(hitCenter) < 1.85) {
+          hitSomething = true;
+          other.vel.addScaledVector(fwd, 6.5 * item.power);
+          other.vel.y += 3.2;
+          other.angVel.set((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+          if (other.isMcMob) {
+            other.hurtTimer = 0.35;
+            sfx.mcHurt();
+            showToast(`⚔️ Удар по: ${other.name}!`, 900);
+          }
+        }
+      });
+      if (!hitSomething && currentLocation === 'minecraft') {
+        const ix = Math.round(hitCenter.x), iy = Math.max(0, Math.round(hitCenter.y - 0.5)), iz = Math.round(hitCenter.z);
+        if (removeMcBlock(ix, iy, iz)) hitSomething = true;
+      }
+      return;
+    }
+    if (item.type === 'mc_creeper') {
+      if (!item.armed) {
+        item.armed = true; item.fuse = 2.0; sfx.mcHiss();
+        showToast('💚 Крипер зашипел!', 1400);
+      }
+      return;
+    }
+    if (item.isMcMob) {
+      sfx.mcHurt();
+      item.vel.y += 3.5;
+      showToast(`👾 ${item.name} подпрыгнул!`, 900);
       return;
     }
     if (item.type === 'pistol') {
@@ -1760,10 +3000,306 @@
     if (vrMenu.open && vrMenu.item === item) refreshVRMenuHeader();
   }
 
+  // ==================== REAL-TIME 3D MESH SLICER & ENERGY SLASH WAVES ====================
+  const activeSlashes = [];
+  const sliceSwipeHist = [];
+  let lastSlashTs = 0;
+
+  function sliceGeometryByPlane(srcGeo, planeNormal, planePoint) {
+    const geo = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo;
+    const posAttr = geo.attributes.position;
+    if (!posAttr || posAttr.count < 3) return null;
+
+    const posVerts = [];
+    const negVerts = [];
+    const capSegs = [];
+    const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+    const n = planeNormal.clone().normalize();
+    const planeD = n.dot(planePoint);
+
+    const pushTri = (arr, a, b, c) => {
+      arr.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    };
+    const lerpPt = (a, b, dA, dB) => {
+      const denom = dA - dB;
+      const t = Math.abs(denom) < 1e-6 ? 0.5 : (dA / denom);
+      return new THREE.Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+    };
+
+    for (let i = 0; i < posAttr.count; i += 3) {
+      vA.fromBufferAttribute(posAttr, i);
+      vB.fromBufferAttribute(posAttr, i + 1);
+      vC.fromBufferAttribute(posAttr, i + 2);
+      const dA = n.dot(vA) - planeD;
+      const dB = n.dot(vB) - planeD;
+      const dC = n.dot(vC) - planeD;
+      const pA = dA >= 0, pB = dB >= 0, pC = dC >= 0;
+
+      if (pA && pB && pC) {
+        pushTri(posVerts, vA, vB, vC);
+      } else if (!pA && !pB && !pC) {
+        pushTri(negVerts, vA, vB, vC);
+      } else {
+        // Rotate vertices so lone vertex is first (v0)
+        let v0, v1, v2, d0, d1, d2, lonePos;
+        if (pA !== pB && pA !== pC) {
+          v0 = vA; v1 = vB; v2 = vC; d0 = dA; d1 = dB; d2 = dC; lonePos = pA;
+        } else if (pB !== pA && pB !== pC) {
+          v0 = vB; v1 = vC; v2 = vA; d0 = dB; d1 = dC; d2 = dA; lonePos = pB;
+        } else {
+          v0 = vC; v1 = vA; v2 = vB; d0 = dC; d1 = dA; d2 = dB; lonePos = pC;
+        }
+        const i1 = lerpPt(v0, v1, d0, d1);
+        const i2 = lerpPt(v0, v2, d0, d2);
+        if (lonePos) {
+          pushTri(posVerts, v0, i1, i2);
+          pushTri(negVerts, i1, v1, v2);
+          pushTri(negVerts, i1, v2, i2);
+          capSegs.push([i1, i2]);
+        } else {
+          pushTri(negVerts, v0, i1, i2);
+          pushTri(posVerts, i1, v1, v2);
+          pushTri(posVerts, i1, v2, i2);
+          capSegs.push([i2, i1]);
+        }
+      }
+    }
+
+    if (posVerts.length < 9 || negVerts.length < 9) return null;
+
+    // Solid cross-section cap fan on both halves so sliced objects are solid, not hollow!
+    if (capSegs.length >= 3) {
+      const cen = new THREE.Vector3();
+      for (let k = 0; k < capSegs.length; k++) {
+        cen.add(capSegs[k][0]).add(capSegs[k][1]);
+      }
+      cen.divideScalar(capSegs.length * 2);
+      const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), triN = new THREE.Vector3();
+      for (let k = 0; k < capSegs.length; k++) {
+        const a = capSegs[k][0], b = capSegs[k][1];
+        e1.subVectors(a, cen); e2.subVectors(b, cen);
+        triN.crossVectors(e1, e2);
+        // Positive half cap faces -n; negative half cap faces +n
+        if (triN.dot(n) > 0) {
+          pushTri(negVerts, cen, a, b);
+          pushTri(posVerts, cen, b, a);
+        } else {
+          pushTri(posVerts, cen, a, b);
+          pushTri(negVerts, cen, b, a);
+        }
+      }
+    }
+
+    const finalizeHalf = (verts) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      g.computeBoundingBox();
+      const center = new THREE.Vector3();
+      g.boundingBox.getCenter(center);
+      g.translate(-center.x, -center.y, -center.z);
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+      return { geo: g, offset: center };
+    };
+    return { pos: finalizeHalf(posVerts), neg: finalizeHalf(negVerts) };
+  }
+
+  function trimOldSliceShards() {
+    let count = 0;
+    for (let i = 0; i < interactiveItems.length; i++) if (interactiveItems[i].isSpawned && interactiveItems[i].sliceDepth > 0) count++;
+    if (count <= 65) return;
+    for (let i = 0; i < interactiveItems.length && count > 60; i++) {
+      const it = interactiveItems[i];
+      if (it.isSpawned && it.sliceDepth > 0 && it !== heldItem && it !== heldItem2) {
+        interactGroup.remove(it.mesh);
+        interactiveItems.splice(i, 1);
+        i--; count--;
+      }
+    }
+  }
+
+  function sliceItemAtPlane(item, worldHitPoint, worldNormal) {
+    if (!item || !item.sliceable || !item.sliceMesh || !item.sliceMesh.geometry) return false;
+    const srcGeo = item.sliceMesh.geometry;
+    if (!srcGeo.boundingBox) srcGeo.computeBoundingBox();
+    const bbSize = new THREE.Vector3();
+    srcGeo.boundingBox.getSize(bbSize);
+    if (Math.max(bbSize.x, bbSize.y, bbSize.z) * item.scale < 0.055) return false;
+
+    item.mesh.updateMatrixWorld(true);
+    const invMat = new THREE.Matrix4().copy(item.mesh.matrixWorld).invert();
+    const localPoint = worldHitPoint.clone().applyMatrix4(invMat);
+    const normalMat = new THREE.Matrix3().getNormalMatrix(invMat);
+    const localNormal = worldNormal.clone().applyMatrix3(normalMat).normalize();
+
+    let result = sliceGeometryByPlane(srcGeo, localNormal, localPoint);
+    // If slash grazed the outer edge, snap cut slightly closer to center so it still cleanly splits!
+    if (!result) {
+      localPoint.multiplyScalar(0.35);
+      result = sliceGeometryByPlane(srcGeo, localNormal, localPoint);
+    }
+    if (!result) return false;
+
+    const origIdx = interactiveItems.indexOf(item);
+    if (origIdx === -1) return false;
+    if (heldItem === item) releaseItem(false);
+    if (heldItem2 === item) releaseItem2(false);
+    if (hoveredItem === item) hoveredItem = null;
+    if (lastHoveredItem === item) lastHoveredItem = null;
+    interactGroup.remove(item.mesh);
+    interactiveItems.splice(origIdx, 1);
+
+    const halves = [
+      { data: result.pos, sign: 1 },
+      { data: result.neg, sign: -1 }
+    ];
+    halves.forEach(({ data, sign }) => {
+      const root = new THREE.Group();
+      const worldOffset = data.offset.clone().multiplyScalar(item.scale).applyQuaternion(item.mesh.quaternion);
+      root.position.copy(item.mesh.position).add(worldOffset).addScaledVector(worldNormal, sign * 0.03);
+      root.quaternion.copy(item.mesh.quaternion);
+      root.scale.setScalar(item.scale);
+
+      const mat = item.glowMat.clone();
+      const body = new THREE.Mesh(data.geo, mat);
+      root.add(body);
+
+      const rad = Math.max(0.14, (data.geo.boundingSphere ? data.geo.boundingSphere.radius : 0.25) * 1.15);
+      const aura = new THREE.Mesh(
+        new THREE.SphereGeometry(rad, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0 })
+      );
+      root.add(aura);
+
+      const shard = {
+        id: 'sl_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
+        name: item.name,
+        type: 'prop',
+        color: item.color,
+        pos: root.position.clone(),
+        homePos: item.homePos.clone(),
+        scale: item.scale,
+        power: item.power,
+        active: false,
+        floating: false,
+        armed: false,
+        fuse: 0,
+        isSpawned: true,
+        sliceable: true,
+        sliceMesh: body,
+        sliceDepth: (item.sliceDepth || 0) + 1,
+        mesh: root,
+        glowMat: mat,
+        aura,
+        subParts: { sliceMesh: body },
+        vel: item.vel.clone().addScaledVector(worldNormal, sign * 2.1).add(new THREE.Vector3(0, 1.35, 0)),
+        angVel: new THREE.Vector3((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5, sign * 3.5),
+        floatPhase: Math.random() * 6.28
+      };
+      root.traverse((ch) => { if (ch.isMesh) ch.userData.itemRef = shard; });
+      interactGroup.add(root);
+      interactiveItems.push(shard);
+    });
+
+    // Cut sparks at exact contact point!
+    for (let s = 0; s < 10; s++) {
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: s % 2 ? 0xe0f2fe : 0x38bdf8 }));
+      sp.position.copy(worldHitPoint);
+      fxGroup.add(sp);
+      activeParticles.push({
+        mesh: sp, life: 0, maxLife: 0.42, type: 'spark',
+        vel: new THREE.Vector3((Math.random() - 0.5) * 5, 1.2 + Math.random() * 3.2, (Math.random() - 0.5) * 5)
+      });
+    }
+    trimOldSliceShards();
+    return true;
+  }
+
+  function launchEnergySlash(ndcX, ndcY, swipeDx, swipeDy) {
+    sfx.slice();
+    // Ray strictly from the HAND CURSOR position (not center of screen!)
+    _v2d.set(ndcX, ndcY);
+    raycaster.setFromCamera(_v2d, camera);
+    const dir = raycaster.ray.direction.clone().normalize();
+    const startPos = camera.position.clone().addScaledVector(dir, 0.85);
+
+    // Compute world-space slash swipe direction and cut plane normal
+    const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    const swipeWorld = camRight.clone().multiplyScalar(swipeDx).addScaledVector(camUp, swipeDy);
+    if (swipeWorld.lengthSq() < 1e-5) swipeWorld.copy(camRight);
+    swipeWorld.normalize();
+    const cutNormal = new THREE.Vector3().crossVectors(dir, swipeWorld).normalize();
+
+    // Glowing anime/VR crescent energy slash mesh aligned with swipe angle
+    const slashGrp = new THREE.Group();
+    slashGrp.position.copy(startPos);
+    const basisZ = dir.clone();
+    const basisX = swipeWorld.clone();
+    const basisY = cutNormal.clone();
+    const rotM = new THREE.Matrix4().makeBasis(basisX, basisY, basisZ);
+    slashGrp.quaternion.setFromRotationMatrix(rotM);
+
+    const outerBlade = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.64, 24, 1, -Math.PI * 0.42, Math.PI * 0.84),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
+    );
+    outerBlade.rotation.x = Math.PI / 2;
+    outerBlade.rotation.z = Math.PI / 2;
+    const coreBlade = new THREE.Mesh(
+      new THREE.RingGeometry(0.50, 0.58, 24, 1, -Math.PI * 0.36, Math.PI * 0.72),
+      new THREE.MeshBasicMaterial({ color: 0xf0f9ff, transparent: true, opacity: 0.96, side: THREE.DoubleSide })
+    );
+    coreBlade.rotation.x = Math.PI / 2;
+    coreBlade.rotation.z = Math.PI / 2;
+    slashGrp.add(outerBlade, coreBlade);
+    fxGroup.add(slashGrp);
+
+    activeSlashes.push({
+      mesh: slashGrp,
+      outerMat: outerBlade.material,
+      coreMat: coreBlade.material,
+      pos: startPos,
+      dir,
+      cutNormal,
+      swipeDir: swipeWorld,
+      speed: 15.5,
+      life: 0,
+      maxLife: 0.62,
+      hitSet: new Set()
+    });
+  }
+
   // ==================== GRAB, ROTATE & THROW PHYSICS ====================
   const grabBtnTxt = document.getElementById('grab-btn-txt');
   const btnActGrab = document.getElementById('btn-act-grab');
   const holdHistory = []; // rolling 3D pos + palm scale + screen Y for natural forward throw!
+  const grabHandQuatInv = new THREE.Quaternion();
+  const grabItemLocalQuat = new THREE.Quaternion();
+  const _rotQDelta = new THREE.Quaternion();
+  const _rotQBoost = new THREE.Quaternion();
+  const _rotQTarget = new THREE.Quaternion();
+  const _rotAxis = new THREE.Vector3();
+  const _rotMat = new THREE.Matrix4();
+  const _pW = new THREE.Vector3(), _pI = new THREE.Vector3(), _pM = new THREE.Vector3(), _pP = new THREE.Vector3();
+  const _axX = new THREE.Vector3(), _axY = new THREE.Vector3(), _axZ = new THREE.Vector3();
+  const _rawHandQ = new THREE.Quaternion();
+
+  function anchorHeldRotation(item) {
+    if (!item) return;
+    if (handState.hasHandQuat) {
+      grabHandQuatInv.copy(handState.handQuat).invert();
+    } else {
+      grabHandQuatInv.identity();
+    }
+    if (item.type === 'pistol') {
+      // Pistol aims naturally forward from camera, then follows 3D wrist pitch/yaw/roll!
+      grabItemLocalQuat.identity();
+    } else {
+      grabItemLocalQuat.copy(camera.quaternion).invert().multiply(item.mesh.quaternion);
+    }
+    handState.needRotReanchor = false;
+  }
 
   function grabItem(item) {
     if (!item) return;
@@ -1771,6 +3307,7 @@
     heldItem.vel.set(0, 0, 0);
     heldItem.angVel.set(0, 0, 0);
     holdHistory.length = 0;
+    anchorHeldRotation(item);
     sfx.grab();
     grabBtnTxt.textContent = 'Отпустить';
     btnActGrab.classList.add('active-hold');
@@ -1780,8 +3317,18 @@
     if (!heldItem) return;
     const dropped = heldItem;
     heldItem = null;
+    if (mobFreezeHold.active && mobFreezeHold.item === dropped) {
+      mobFreezeHold.active = false; mobFreezeHold.item = null; mobFreezeHold.done = false;
+    }
     grabBtnTxt.textContent = 'Взять';
     btnActGrab.classList.remove('active-hold');
+    if (dropped.isMcMob && dropped.frozenInAir) {
+      dropped.freezePos.copy(dropped.mesh.position);
+      dropped.vel.set(0, 0, 0);
+      dropped.angVel.set(0, 0, 0);
+      sfx.drop();
+      return;
+    }
 
     const throwVel = new THREE.Vector3();
     const fwd = _v1.set(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
@@ -1836,17 +3383,20 @@
     raycaster.setFromCamera(_v2d, camera);
     const hits = raycaster.intersectObjects(interactGroup.children, true);
     for (const hit of hits) {
-      if (hit.distance <= 8.5 && hit.object.userData.itemRef) return hit.object.userData.itemRef;
+      if (hit.distance <= 9.5 && hit.object.userData.itemRef) return hit.object.userData.itemRef;
     }
-    const camDir = _v1.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    // Magnetic cone strictly around the VR cursor ray (NOT center of screen!)
+    const rayDir = raycaster.ray.direction;
     let best = null, bestScore = 999;
     for (const item of interactiveItems) {
-      _v2.copy(item.mesh.position).sub(camera.position);
+      _v2.copy(item.mesh.position);
+      if (item.isMcMob) _v2.y += 0.45;
+      _v2.sub(camera.position);
       const dist = _v2.length();
-      if (dist > 6.5) continue;
-      const angle = camDir.angleTo(_v2.normalize());
-      if (angle < 0.25 && dist * (1 + angle * 3) < bestScore) {
-        bestScore = dist * (1 + angle * 3);
+      if (dist > 8.5) continue;
+      const angle = rayDir.angleTo(_v2.normalize());
+      if (angle < 0.21 && dist * (1 + angle * 4.5) < bestScore) {
+        bestScore = dist * (1 + angle * 4.5);
         best = item;
       }
     }
@@ -1921,17 +3471,72 @@
   window.addEventListener('pointercancel', () => { lookDrag.active = false; });
 
   window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
     keys[e.code] = true;
-    if (e.code === 'KeyE') { if (heldItem) releaseItem(false); else grabItem(hoveredItem || findTargetItem(0, 0)); }
-    else if (e.code === 'KeyF') useItem(heldItem || hoveredItem || findTargetItem(0, 0));
+    if (e.code === 'KeyE') {
+      if (pulledLimb) cancelPullLimb();
+      else if (heldItem) releaseItem(false);
+      else {
+        const lp = findTargetLimb(0, 0) || hoveredLimb;
+        if (lp) startPullLimb(lp);
+        else grabItem(hoveredItem || findTargetItem(0, 0));
+      }
+    }
+    else if (e.code === 'KeyF') {
+      if (heldItem && heldItem.isMcMob) {
+        mobFreezeHold.active = true; mobFreezeHold.source = 'key'; mobFreezeHold.startMs = performance.now(); mobFreezeHold.item = heldItem; mobFreezeHold.done = false;
+      } else {
+        useItem(heldItem || hoveredItem || findTargetItem(0, 0));
+      }
+    }
     else if (e.code === 'KeyG') { if (heldItem) releaseItem(true); }
     else if (e.code === 'KeyQ') { if (vrMenu.open) closeVRMenu(); else openVRMenu(heldItem || hoveredItem); }
   });
-  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    if (e.code === 'KeyF' && mobFreezeHold.active && mobFreezeHold.source === 'key') {
+      const heldFor = performance.now() - mobFreezeHold.startMs;
+      const targetMob = mobFreezeHold.item;
+      const wasDone = mobFreezeHold.done;
+      mobFreezeHold.active = false; mobFreezeHold.item = null; mobFreezeHold.done = false;
+      if (!wasDone && heldFor < 450 && targetMob) useItem(targetMob);
+    }
+  });
 
-  btnActGrab.addEventListener('click', () => { ensureAudio(); if (heldItem) releaseItem(false); else grabItem(hoveredItem || findTargetItem(0, 0)); });
+  btnActGrab.addEventListener('click', () => {
+    ensureAudio();
+    if (pulledLimb) { cancelPullLimb(); return; }
+    if (heldItem) releaseItem(false);
+    else {
+      const lp = findTargetLimb(0, 0) || hoveredLimb;
+      if (lp) startPullLimb(lp);
+      else grabItem(hoveredItem || findTargetItem(0, 0));
+    }
+  });
   document.getElementById('btn-act-throw').addEventListener('click', () => { ensureAudio(); if (heldItem) releaseItem(true); else showToast('Сначала возьмите предмет'); });
-  document.getElementById('btn-act-use').addEventListener('click', () => { ensureAudio(); useItem(heldItem || hoveredItem || findTargetItem(0, 0)); });
+  const btnActUseEl = document.getElementById('btn-act-use');
+  btnActUseEl.addEventListener('pointerdown', () => {
+    ensureAudio();
+    if (heldItem && heldItem.isMcMob) {
+      mobFreezeHold.active = true; mobFreezeHold.source = 'btn'; mobFreezeHold.startMs = performance.now(); mobFreezeHold.item = heldItem; mobFreezeHold.done = false;
+    }
+  });
+  const endUseBtnHold = () => {
+    if (mobFreezeHold.active && mobFreezeHold.source === 'btn') {
+      const heldFor = performance.now() - mobFreezeHold.startMs;
+      const targetMob = mobFreezeHold.item;
+      const wasDone = mobFreezeHold.done;
+      mobFreezeHold.active = false; mobFreezeHold.item = null; mobFreezeHold.done = false;
+      if (!wasDone && heldFor < 450 && targetMob) useItem(targetMob);
+    }
+  };
+  btnActUseEl.addEventListener('pointerup', endUseBtnHold);
+  btnActUseEl.addEventListener('pointercancel', endUseBtnHold);
+  btnActUseEl.addEventListener('click', () => {
+    ensureAudio();
+    if (heldItem && heldItem.isMcMob) return;
+    useItem(heldItem || hoveredItem || findTargetItem(0, 0));
+  });
   document.getElementById('btn-act-menu').addEventListener('click', () => { ensureAudio(); if (vrMenu.open) closeVRMenu(); else openVRMenu(heldItem || hoveredItem || findTargetItem(0, 0)); });
 
   document.querySelectorAll('.loc-pill').forEach(btn => {
@@ -2005,7 +3610,11 @@
     rawEyeY: 0.5,
     pinchPreset: 'mid', // 'soft' | 'mid' | 'strict'
     camTurnEnabled: true,
-    turnSpeed: 1.4
+    turnSpeed: 1.4,
+    twoHands: false,
+    vrHand3D: true,
+    showCamPip: true,
+    sliceMode: false
   };
 
   function getPinchThresholds() {
@@ -2028,6 +3637,10 @@
   function openSpawnMenu() {
     closeVRMenu();
     closeSimSettings();
+    const isMc = currentLocation === 'minecraft';
+    document.getElementById('spawn-menu-title').textContent = isMc ? '⛏️ Инвентарь Майнкрафт' : '📦 Спавнер объектов';
+    document.getElementById('spawn-normal-body').style.display = isMc ? 'none' : 'block';
+    document.getElementById('spawn-mc-body').style.display = isMc ? 'block' : 'none';
     spawnMenuEl.classList.add('open');
     sfx.menu();
   }
@@ -2042,6 +3655,22 @@
 
   document.getElementById('btn-spawn-open').addEventListener('click', () => { ensureAudio(); toggleSpawnMenu(); });
   document.getElementById('btn-spawn-close').addEventListener('click', () => { sfx.click(); closeSpawnMenu(); });
+  const btnToggleSlice = document.getElementById('btn-toggle-slice');
+  const sliceModeLbl = document.getElementById('slice-mode-lbl');
+  btnToggleSlice.addEventListener('click', () => {
+    simCfg.sliceMode = !simCfg.sliceMode;
+    btnToggleSlice.classList.toggle('on', simCfg.sliceMode);
+    btnToggleSlice.textContent = simCfg.sliceMode ? '⚔️ Режим разреза: ВКЛ' : '⚔️ Режим разреза: ВЫКЛ';
+    sliceModeLbl.textContent = simCfg.sliceMode ? 'ВКЛ' : 'ВЫКЛ';
+    if (simCfg.sliceMode) {
+      setSpawnPlacement(null);
+      closeSpawnMenu();
+      showToast('⚔️ Режим разреза ВКЛ! Поверни ладонь ребром (2 пальца) и взмахни!', 2400);
+    } else {
+      showToast('⚔️ Режим разреза ВЫКЛ', 1200);
+    }
+    sfx.click();
+  });
   document.getElementById('btn-cancel-spawn').addEventListener('click', () => { sfx.click(); setSpawnPlacement(null); closeSpawnMenu(); });
   document.getElementById('btn-clear-spawned').addEventListener('click', () => {
     for (let i = interactiveItems.length - 1; i >= 0; i--) {
@@ -2093,6 +3722,53 @@
     }
     sfx.click();
     showToast(simCfg.camTurnEnabled ? '🔄 Поворот жестом ВКЛ' : '🔒 Поворот жестом ВЫКЛ', 1200);
+  });
+
+  const btnToggleTwoHands = document.getElementById('btn-toggle-twohands');
+  const twoHandsLbl = document.getElementById('twohands-lbl');
+  const airCursor2 = document.getElementById('air-cursor-2');
+  btnToggleTwoHands.addEventListener('click', () => {
+    simCfg.twoHands = !simCfg.twoHands;
+    btnToggleTwoHands.classList.toggle('on', simCfg.twoHands);
+    btnToggleTwoHands.textContent = simCfg.twoHands ? '🙌 Две руки сразу: ВКЛ' : '🙌 Две руки сразу: ВЫКЛ';
+    twoHandsLbl.textContent = simCfg.twoHands ? 'ВКЛ' : 'ВЫКЛ';
+    if (!simCfg.twoHands) {
+      if (heldItem2) releaseItem2(false);
+      hand2.visible = false;
+      airCursor2.classList.remove('visible', 'holding');
+    }
+    const targetHands = simCfg.twoHands ? 2 : 1;
+    try { if (handState.handLandmarker && typeof handState.handLandmarker.setOptions === 'function') handState.handLandmarker.setOptions({ numHands: targetHands }); } catch (e) {}
+    try { if (handState.handsInstance && typeof handState.handsInstance.setOptions === 'function') handState.handsInstance.setOptions({ maxNumHands: targetHands }); } catch (e) {}
+    sfx.click();
+    showToast(simCfg.twoHands ? '🙌 Включён режим 2 рук! Можно держать 2 предмета сразу' : '✋ Режим 1 руки (макс. FPS)', 2000);
+  });
+
+  const btnToggleVrHand = document.getElementById('btn-toggle-vrhand');
+  const vrHandLbl = document.getElementById('vrhand-lbl');
+  btnToggleVrHand.addEventListener('click', () => {
+    simCfg.vrHand3D = !simCfg.vrHand3D;
+    btnToggleVrHand.classList.toggle('on', simCfg.vrHand3D);
+    btnToggleVrHand.textContent = simCfg.vrHand3D ? '🧤 3D VR-рука: ВКЛ' : '🧤 3D VR-рука: ВЫКЛ';
+    vrHandLbl.textContent = simCfg.vrHand3D ? 'ВКЛ' : 'ВЫКЛ';
+    if (!simCfg.vrHand3D) {
+      vrHandRig1.group.visible = false;
+      vrHandRig2.group.visible = false;
+    }
+    sfx.click();
+    showToast(simCfg.vrHand3D ? '🧤 3D VR-рука включена!' : '🧤 3D VR-рука скрыта', 1400);
+  });
+
+  const btnTogglePip = document.getElementById('btn-toggle-pip');
+  const pipVisLbl = document.getElementById('pip-vis-lbl');
+  btnTogglePip.addEventListener('click', () => {
+    simCfg.showCamPip = !simCfg.showCamPip;
+    btnTogglePip.classList.toggle('on', simCfg.showCamPip);
+    btnTogglePip.textContent = simCfg.showCamPip ? '📷 Окно камеры: ВКЛ' : '🙈 Окно камеры: СКРЫТО';
+    pipVisLbl.textContent = simCfg.showCamPip ? 'ВКЛ' : 'СКРЫТО';
+    camPip.classList.toggle('pip-hidden', !simCfg.showCamPip);
+    sfx.click();
+    showToast(simCfg.showCamPip ? '📷 Окно камеры показано' : '🙈 Окно камеры скрыто (трекинг продолжает работать!)', 1600);
   });
 
   document.getElementById('btn-turn-slow').addEventListener('click', () => {
@@ -2159,6 +3835,9 @@
     depthScale: 0.18,
     prevDepthScale: 0.18,
     handPitch: 0, handYaw: 0, handRoll: 0,
+    handQuat: new THREE.Quaternion(),
+    hasHandQuat: false,
+    needRotReanchor: false,
     // Pinch states with hold-duration debounce (eliminates accidental triggers while moving!)
     pinchIndex: false, wasPinchIndex: false,
     handEnteredAt: 0,
@@ -2431,7 +4110,9 @@
     return false;
   }
 
-  function processHandLandmarks(lm) {
+  function processHandLandmarks(lm, worldLm = null) {
+    handState.rawLm = lm;
+    handState.rawWorldLm = worldLm;
     const now = performance.now();
     if (!handState.visible) {
       handState.handEnteredAt = now;
@@ -2439,6 +4120,7 @@
       handState.ringHoldStart = 0;
       handState.midFired = false;
       handState.ringFired = false;
+      if (heldItem) handState.needRotReanchor = true;
     }
     handState.visible = true;
     const handSettled = (now - handState.handEnteredAt) > 250;
@@ -2451,14 +4133,41 @@
     handState.cx = handState.cx * 0.62 + rawX * 0.38;
     handState.cy = handState.cy * 0.62 + rawY * 0.38;
 
-    // Hand orientation for rotating held objects
-    const dirX = mapX(lm[9].x) - mapX(lm[0].x);
-    const dirY = lm[9].y - lm[0].y;
-    const rollX = mapX(lm[17].x) - mapX(lm[5].x);
-    const rollY = lm[17].y - lm[5].y;
-    handState.handPitch += (Math.max(-1.3, Math.min(1.3, -(dirY + 0.12) * 3.2)) - handState.handPitch) * 0.35;
-    handState.handYaw += (Math.max(-1.2, Math.min(1.2, -dirX * 3.0)) - handState.handYaw) * 0.35;
-    handState.handRoll += (Math.atan2(rollY, rollX) - handState.handRoll) * 0.25;
+    // True 3D Quaternion hand orientation from rigid palm bones (wrist 0, index 5, middle 9, pinky 17)
+    // Uses MediaPipe metric 3D worldLandmarks when available (zero gimbal lock, zero +-pi jumps!)
+    const src3 = (worldLm && worldLm.length >= 18) ? worldLm : lm;
+    const sx = (handState.facingMode === 'user') ? -1 : 1;
+    const sz = (handState.facingMode === 'user') ? 1 : -1;
+    _pW.set(src3[0].x * sx, -src3[0].y, (src3[0].z || 0) * sz);
+    _pI.set(src3[5].x * sx, -src3[5].y, (src3[5].z || 0) * sz);
+    _pM.set(src3[9].x * sx, -src3[9].y, (src3[9].z || 0) * sz);
+    _pP.set(src3[17].x * sx, -src3[17].y, (src3[17].z || 0) * sz);
+
+    // Palm Y = wrist -> middle knuckle, Palm X = index -> pinky knuckle, Palm Z = cross(X, Y)
+    _axY.subVectors(_pM, _pW);
+    _axX.subVectors(_pP, _pI);
+    if (_axY.lengthSq() > 1e-6 && _axX.lengthSq() > 1e-6) {
+      _axY.normalize();
+      _axZ.crossVectors(_axX, _axY);
+      if (_axZ.lengthSq() > 1e-6) {
+        _axZ.normalize();
+        _axX.crossVectors(_axY, _axZ).normalize();
+        _rotMat.makeBasis(_axX, _axY, _axZ);
+        _rawHandQ.setFromRotationMatrix(_rotMat);
+        if (!handState.hasHandQuat) {
+          handState.handQuat.copy(_rawHandQ);
+          handState.hasHandQuat = true;
+        } else {
+          // Adaptive One-Euro-style slerp: rock-steady when still, snappy when twisting!
+          const angDiff = handState.handQuat.angleTo(_rawHandQ);
+          const alpha = angDiff < 0.035 ? 0.14 : Math.min(0.48, 0.18 + angDiff * 0.65);
+          handState.handQuat.slerp(_rawHandQ, alpha);
+        }
+        if (heldItem && handState.needRotReanchor) {
+          anchorHeldRotation(heldItem);
+        }
+      }
+    }
 
     // Clean 2D normalized distances with strict finger separation (no false menu opens on Index+Thumb pinch!)
     const th = getPinchThresholds();
@@ -2510,11 +4219,15 @@
       if (dRing > th.ringIn + 0.10) handState.ringFired = false;
     }
 
-    // 2. MIDDLE + THUMB -> Use held item (works even while pinching Index+Thumb!) OR Open Sim Settings when empty
+    // 2. MIDDLE + THUMB -> Hold 2.0s while holding a MC Mob to Freeze/Unfreeze in mid-air (Limb by Limb!), short tap to Use, or Settings when empty
     const midTouching = handSettled && dMid < th.midIn && !ringTouching && dMid <= dRing * 1.06 && (heldItem ? true : (!handState.pinchIndex && dMid < dIdx * 0.98));
     if (midTouching) {
       if (!handState.midHoldStart) handState.midHoldStart = now;
-      if (!handState.midFired && (now - handState.midHoldStart >= 90) && (now - handState.lastMidTrigger > 550)) {
+      if (heldItem && heldItem.isMcMob) {
+        if (!mobFreezeHold.active || mobFreezeHold.item !== heldItem) {
+          mobFreezeHold.active = true; mobFreezeHold.source = 'hand'; mobFreezeHold.startMs = now; mobFreezeHold.item = heldItem; mobFreezeHold.done = false;
+        }
+      } else if (!handState.midFired && (now - handState.midHoldStart >= 90) && (now - handState.lastMidTrigger > 550)) {
         handState.midFired = true;
         handState.lastMidTrigger = now;
         if (heldItem) {
@@ -2526,6 +4239,17 @@
         }
       }
     } else {
+      if (mobFreezeHold.active && mobFreezeHold.source === 'hand') {
+        const heldFor = now - mobFreezeHold.startMs;
+        const targetMob = mobFreezeHold.item;
+        const wasDone = mobFreezeHold.done;
+        mobFreezeHold.active = false; mobFreezeHold.item = null; mobFreezeHold.done = false;
+        if (!wasDone && heldFor >= 90 && heldFor < 450 && targetMob && (now - handState.lastMidTrigger > 550)) {
+          handState.lastMidTrigger = now;
+          useItem(targetMob);
+          setGestureBadge('👌 Юз!');
+        }
+      }
       handState.midHoldStart = 0;
       if (dMid > th.midIn + 0.10) handState.midFired = false;
     }
@@ -2584,19 +4308,72 @@
       return;
     }
 
-    // 6. THUMB + INDEX PINCH -> Grab, Rotate & Throw object (aims with Hand Cursor OR Eye-Gaze!)
+    // 6. THUMB + INDEX PINCH -> Grab Limb on frozen mob (pull to rip!) OR Grab, Rotate & Throw object!
     if (handState.pinchIndex) {
       handState.turnDir = null; handState.turnYawRate = 0; handState.turnPitchRate = 0;
       handState.walkX = 0; handState.walkY = 0; handState.isOpenPalmVisual = false;
-      if (!handState.wasPinchIndex && !heldItem) {
-        const found = findTargetItem(ndcX, ndcY) || findTargetItem(0, 0);
-        if (found) grabItem(found);
+      if (!handState.wasPinchIndex) handState.pinchStartTs = now;
+      if (!heldItem && !pulledLimb && (now - (handState.pinchStartTs || 0) < 280)) {
+        const recentLimb = (lastHoveredLimb && !lastHoveredLimb.detached && lastHoveredLimb.mob && lastHoveredLimb.mob.frozenInAir && (now - lastHoveredLimbTs < 380)) ? lastHoveredLimb : null;
+        const limbFound = findTargetLimb(ndcX, ndcY) || hoveredLimb || recentLimb;
+        if (limbFound) {
+          startPullLimb(limbFound);
+        } else {
+          const recentHover = (lastHoveredItem && (now - lastHoveredTs < 380) && interactiveItems.includes(lastHoveredItem)) ? lastHoveredItem : null;
+          const found = findTargetItem(ndcX, ndcY) || hoveredItem || recentHover;
+          if (found && found !== heldItem2) grabItem(found);
+        }
       }
-      setGestureBadge(heldItem ? `🤏 Держу: ${heldItem.name}` : '🤏 Щипок (наведите курсор на предмет)');
+      if (pulledLimb) {
+        const pct = Math.min(100, Math.round((pulledLimb.pullDist / pulledLimb.threshold) * 100));
+        setGestureBadge(`🩸 Тяни «${pulledLimb.part.label}»: ${pct}%`);
+      } else if (mobFreezeHold.active && mobFreezeHold.item) {
+        const sec = Math.min(2.0, (now - mobFreezeHold.startMs) / 1000).toFixed(1);
+        setGestureBadge(mobFreezeHold.item.frozenInAir ? `🔓 Разморозка: ${sec}с / 2.0с` : `🧊 Заморозка: ${sec}с / 2.0с`);
+      } else {
+        setGestureBadge(heldItem ? `🤏 Держу: ${heldItem.name}` : '🤏 Щипок (наведите VR-курсор на предмет)');
+      }
       return;
-    } else if (!handState.pinchIndex && handState.wasPinchIndex && heldItem) {
-      const snapOpen = extIndex && extMiddle && extRing;
-      releaseItem(false, snapOpen);
+    } else if (!handState.pinchIndex && handState.wasPinchIndex) {
+      if (pulledLimb) cancelPullLimb();
+      else if (heldItem) {
+        const snapOpen = extIndex && extMiddle && extRing;
+        releaseItem(false, snapOpen);
+      }
+    }
+
+    // 6.5. SLICE MODE: Sideways Knife-Hand ("ребро ладони" — 2 fingers visible) -> launch energy slash where hand swipes!
+    if (simCfg.sliceMode && !heldItem && !vrMenu.open && !simSettingsEl.classList.contains('open') && !spawnMenuEl.classList.contains('open')) {
+      const knuckleSpan = Math.hypot(lm[5].x - lm[17].x, lm[5].y - lm[17].y);
+      const zTilt = (worldLm && worldLm.length >= 18) ? Math.abs(worldLm[5].z - worldLm[17].z) : 0;
+      const isEdgeOn = (knuckleSpan / palmSize < 0.64) || (zTilt > 0.022);
+      const isKnifeHand = extIndex && extMiddle && !handState.pinchIndex && isEdgeOn;
+      if (isKnifeHand) {
+        handState.turnDir = null; handState.turnYawRate = 0; handState.turnPitchRate = 0;
+        handState.walkX = 0; handState.walkY = 0; handState.isOpenPalmVisual = false;
+        sliceSwipeHist.push({ x: ndcX, y: ndcY, t: now });
+        while (sliceSwipeHist.length > 6 || (sliceSwipeHist.length > 1 && now - sliceSwipeHist[0].t > 200)) {
+          sliceSwipeHist.shift();
+        }
+        if (sliceSwipeHist.length >= 2 && (now - lastSlashTs > 340)) {
+          const oldP = sliceSwipeHist[0], newP = sliceSwipeHist[sliceSwipeHist.length - 1];
+          const sdx = newP.x - oldP.x, sdy = newP.y - oldP.y;
+          const swipeLen = Math.hypot(sdx, sdy);
+          if (swipeLen > 0.11) {
+            lastSlashTs = now;
+            const midX = (oldP.x + newP.x) * 0.5;
+            const midY = (oldP.y + newP.y) * 0.5;
+            launchEnergySlash(midX, midY, sdx, sdy);
+            sliceSwipeHist.length = 0;
+            setGestureBadge('⚔️ Энерго-разрез!');
+            return;
+          }
+        }
+        setGestureBadge('⚔️ Ребро ладони — взмахни для разреза!');
+        return;
+      } else {
+        sliceSwipeHist.length = 0;
+      }
     }
 
     // 7. THUMB DOWN -> Easy backward walk!
@@ -2659,7 +4436,274 @@
     }
   });
 
-  function drawHandSkeleton(lm) {
+  // ==================== ARTICULATED 3D VR GLOVE HAND (WHITE GLOVE + BLACK FINGERS) ====================
+  const VR_HAND_BONES = [
+    [1,2],[2,3],[3,4],       // Thumb (black)
+    [5,6],[6,7],[7,8],       // Index (black)
+    [9,10],[10,11],[11,12],  // Middle (black)
+    [13,14],[14,15],[15,16], // Ring (black)
+    [17,18],[18,19],[19,20], // Pinky (black)
+    [0,1],[0,5],[0,9],[0,13],[0,17],[5,9],[9,13],[13,17] // Palm frame (white)
+  ];
+  const _vrUp = new THREE.Vector3(0, 1, 0);
+  const _vrDir = new THREE.Vector3();
+  const _vrMid = new THREE.Vector3();
+  const _vrTiltQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.34, 0, 0, 'YXZ'));
+  const _vrBasisX = new THREE.Vector3(), _vrBasisY = new THREE.Vector3(), _vrBasisZ = new THREE.Vector3();
+  const _vrPalmMat = new THREE.Matrix4();
+
+  function createVRHandRig(accentHex = 0x38bdf8) {
+    const group = new THREE.Group();
+    group.visible = false;
+    group.renderOrder = 10;
+
+    const whiteGloveMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.34, metalness: 0.14 });
+    const blackFingerMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.42, metalness: 0.28 });
+    const darkJointMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.35, metalness: 0.45 });
+    const ledMat = new THREE.MeshBasicMaterial({ color: accentHex });
+
+    // 21 articulated joint spheres
+    const joints = [];
+    const smoothPts = [];
+    for (let i = 0; i < 21; i++) {
+      const isTip = (i === 4 || i === 8 || i === 12 || i === 16 || i === 20);
+      const isKnuckle = (i === 0 || i === 1 || i === 5 || i === 9 || i === 13 || i === 17);
+      const rad = i === 0 ? 0.036 : (isKnuckle ? 0.019 : (isTip ? 0.013 : 0.0155));
+      const mat = (i === 0 || i === 5 || i === 9 || i === 13 || i === 17) ? whiteGloveMat : (isTip ? blackFingerMat : darkJointMat);
+      const sph = new THREE.Mesh(new THREE.SphereGeometry(rad, 10, 8), mat);
+      group.add(sph);
+      joints.push(sph);
+      smoothPts.push(new THREE.Vector3());
+    }
+
+    // 23 bone segments (15 black finger phalanges + 8 white palm struts)
+    const bones = [];
+    const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 10);
+    for (let b = 0; b < VR_HAND_BONES.length; b++) {
+      const [a, c] = VR_HAND_BONES[b];
+      const isFinger = b < 15;
+      const isDistal = (c === 4 || c === 8 || c === 12 || c === 16 || c === 20);
+      const r = isFinger ? (isDistal ? 0.0125 : 0.0155) : 0.018;
+      const mesh = new THREE.Mesh(cylGeo, isFinger ? blackFingerMat : whiteGloveMat);
+      mesh.userData.radius = r;
+      group.add(mesh);
+      bones.push({ mesh, a, c });
+    }
+
+    // Sculpted white VR glove palm shell + wrist cuff + glowing VR LED band
+    const palmPlate = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.115, 0.036), whiteGloveMat);
+    const ledCore = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.042, 14), ledMat);
+    ledCore.rotation.x = Math.PI / 2;
+    palmPlate.add(ledCore);
+    group.add(palmPlate);
+
+    const wristCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.09, 14), whiteGloveMat);
+    const cuffLed = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.0055, 8, 20), ledMat);
+    cuffLed.rotation.x = Math.PI / 2;
+    cuffLed.position.y = 0.025;
+    wristCuff.add(cuffLed);
+    group.add(wristCuff);
+
+    scene.add(group);
+    return { group, joints, bones, palmPlate, wristCuff, ledMat, smoothPts, initialized: false, accentHex };
+  }
+
+  const vrHandRig1 = createVRHandRig(0x38bdf8);
+  const vrHandRig2 = createVRHandRig(0xfb923c);
+
+  function updateVRHandRig(rig, lm, wlm, cx, cy, depthScale, isHolding, mirror, dt) {
+    if (!simCfg.vrHand3D || !handState.cameraActive || !lm || lm.length < 21) {
+      rig.group.visible = false;
+      rig.initialized = false;
+      return;
+    }
+    rig.group.visible = true;
+    rig.ledMat.color.setHex(isHolding ? 0x34d399 : rig.accentHex);
+
+    // Place wrist in camera's first-person VR reach zone along the hand cursor ray
+    const ndcX = (cx * 2 - 1) * 0.86;
+    const ndcY = -(cy * 2 - 1) * 0.74 - 0.12;
+    const reachDist = Math.max(0.62, Math.min(1.18, 0.96 - (depthScale - 0.16) * 1.35));
+    _v1.set(ndcX, ndcY, 0.5).unproject(camera).sub(camera.position).normalize();
+    const anchorPos = _v2.copy(camera.position).addScaledVector(_v1, reachDist);
+
+    // Orient hand container in camera space with ergonomic forward VR reach pitch
+    rig.group.position.lerp(anchorPos, rig.initialized ? Math.min(1, dt * 18) : 1);
+    rig.group.quaternion.copy(camera.quaternion).multiply(_vrTiltQ);
+
+    // Convert 21 MediaPipe landmarks into First-Person VR local coordinates:
+    // +Z in MediaPipe worldLandmarks is toward user's chest, -Z is toward camera ->
+    // mapping +dz directly to Three.js local Z makes fingers/pinch reach FORWARD (-Z) into the 3D world like real VR!
+    const useWorld = (wlm && wlm.length >= 21);
+    const src = useWorld ? wlm : lm;
+    const sX = mirror ? -1 : 1;
+    const scale = useWorld ? 1.85 : 0.72;
+    const w0 = src[0];
+    const alpha = rig.initialized ? Math.min(1, dt * 22) : 1;
+
+    for (let i = 0; i < 21; i++) {
+      const p = src[i];
+      const lx = (p.x - w0.x) * sX * scale;
+      const ly = -(p.y - w0.y) * scale;
+      const lz = (p.z - w0.z) * scale * (useWorld ? 1.15 : 1.5);
+      if (!rig.initialized) rig.smoothPts[i].set(lx, ly, lz);
+      else rig.smoothPts[i].lerp(_v1.set(lx, ly, lz), alpha);
+      rig.joints[i].position.copy(rig.smoothPts[i]);
+    }
+    rig.initialized = true;
+
+    // Position and orient all 23 articulated bones between smoothed 3D joints
+    for (let b = 0; b < rig.bones.length; b++) {
+      const bone = rig.bones[b];
+      const pA = rig.smoothPts[bone.a];
+      const pB = rig.smoothPts[bone.c];
+      _vrMid.addVectors(pA, pB).multiplyScalar(0.5);
+      _vrDir.subVectors(pB, pA);
+      const len = _vrDir.length();
+      if (len > 0.001) {
+        bone.mesh.position.copy(_vrMid);
+        bone.mesh.scale.set(bone.mesh.userData.radius, len, bone.mesh.userData.radius);
+        bone.mesh.quaternion.setFromUnitVectors(_vrUp, _vrDir.normalize());
+      }
+    }
+
+    // Sculpted palm plate & wrist cuff aligned to rigid palm basis (0, 5, 9, 17)
+    const p0 = rig.smoothPts[0], p5 = rig.smoothPts[5], p9 = rig.smoothPts[9], p17 = rig.smoothPts[17];
+    _vrBasisY.subVectors(p9, p0);
+    _vrBasisX.subVectors(p5, p17);
+    if (_vrBasisY.lengthSq() > 1e-6 && _vrBasisX.lengthSq() > 1e-6) {
+      _vrBasisY.normalize();
+      _vrBasisZ.crossVectors(_vrBasisX, _vrBasisY);
+      if (_vrBasisZ.lengthSq() > 1e-6) {
+        _vrBasisZ.normalize();
+        _vrBasisX.crossVectors(_vrBasisY, _vrBasisZ).normalize();
+        _vrPalmMat.makeBasis(_vrBasisX, _vrBasisY, _vrBasisZ);
+        rig.palmPlate.quaternion.setFromRotationMatrix(_vrPalmMat);
+        rig.palmPlate.position.copy(p0).add(p5).add(p9).add(p17).multiplyScalar(0.25);
+        const palmSpan = p5.distanceTo(p17);
+        const palmLen = p0.distanceTo(p9);
+        rig.palmPlate.scale.set(Math.max(0.65, palmSpan / 0.11), Math.max(0.65, palmLen / 0.12), 1);
+
+        rig.wristCuff.quaternion.copy(rig.palmPlate.quaternion);
+        rig.wristCuff.position.copy(p0).addScaledVector(_vrBasisY, -0.055);
+      }
+    }
+  }
+
+  // ==================== SECOND HAND TRACKING (OPTIONAL TWO-HAND VR MODE) ====================
+  const hand2 = {
+    visible: false, cx: 0.65, cy: 0.5, depthScale: 0.20,
+    pinchIdx: false, pinchRing: false,
+    hasHandQuat: false, handQuat: new THREE.Quaternion(),
+    grabHandQuatInv: new THREE.Quaternion(), grabItemLocalQuat: new THREE.Quaternion(),
+    holdHistory: []
+  };
+
+  function grabItem2(item) {
+    if (!item || item === heldItem) return;
+    heldItem2 = item;
+    heldItem2.vel.set(0, 0, 0);
+    heldItem2.angVel.set(0, 0, 0);
+    hand2.holdHistory.length = 0;
+    if (hand2.hasHandQuat) hand2.grabHandQuatInv.copy(hand2.handQuat).invert();
+    else hand2.grabHandQuatInv.identity();
+    hand2.grabItemLocalQuat.copy(camera.quaternion).invert().multiply(item.mesh.quaternion);
+    sfx.grab();
+  }
+
+  function releaseItem2(snapOpen = false) {
+    if (!heldItem2) return;
+    const dropped = heldItem2;
+    heldItem2 = null;
+    const throwVel = new THREE.Vector3();
+    const fwd = _v1.set(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+    if (hand2.holdHistory.length >= 2) {
+      const oldest = hand2.holdHistory[0], newest = hand2.holdHistory[hand2.holdHistory.length - 1];
+      const dtSec = Math.max(0.04, (newest.t - oldest.t) / 1000);
+      throwVel.subVectors(newest.pos, oldest.pos).divideScalar(dtSec);
+      const speed = throwVel.length();
+      if (speed > 1.2 || snapOpen) {
+        throwVel.multiplyScalar(1.35).addScaledVector(fwd, Math.min(8.5, 2.2 + speed * 0.9));
+        throwVel.y += Math.min(2.8, 0.7 + speed * 0.25);
+        throwVel.clampLength(0, 14);
+        sfx.throw();
+      } else { throwVel.multiplyScalar(0.25); sfx.drop(); }
+    } else { sfx.drop(); }
+    dropped.vel.copy(throwVel);
+    dropped.angVel.set((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4);
+  }
+
+  function processSecondHandLandmarks(lm, wlm) {
+    if (!simCfg.twoHands || !lm || lm.length < 21) {
+      hand2.visible = false;
+      hand2.rawLm = null;
+      hand2.rawWorldLm = null;
+      airCursor2.classList.remove('visible', 'holding');
+      return;
+    }
+    hand2.rawLm = lm;
+    hand2.rawWorldLm = wlm;
+    const mirror = (handState.facingMode === 'user');
+    const mx = (x) => mirror ? (1 - x) : x;
+    const rawCx = Math.max(0.04, Math.min(0.96, mx(lm[9].x)));
+    const rawCy = Math.max(0.06, Math.min(0.94, lm[9].y));
+    hand2.cx += (rawCx - hand2.cx) * 0.42;
+    hand2.cy += (rawCy - hand2.cy) * 0.42;
+    hand2.visible = true;
+
+    const palmSize = Math.max(0.045, Math.hypot(lm[0].x - lm[9].x, lm[0].y - lm[9].y));
+    hand2.depthScale += (palmSize - hand2.depthScale) * 0.28;
+
+    const src = (wlm && wlm.length >= 21) ? wlm : lm;
+    const sX = mirror ? -1 : 1;
+    _pW.set(src[0].x * sX, -src[0].y, -src[0].z);
+    _pI.set(src[5].x * sX, -src[5].y, -src[5].z);
+    _pM.set(src[9].x * sX, -src[9].y, -src[9].z);
+    _pP.set(src[17].x * sX, -src[17].y, -src[17].z);
+    _axY.subVectors(_pM, _pW);
+    _axX.subVectors(_pI, _pP);
+    if (_axY.lengthSq() > 1e-6 && _axX.lengthSq() > 1e-6) {
+      _axY.normalize();
+      _axZ.crossVectors(_axX, _axY);
+      if (_axZ.lengthSq() > 1e-6) {
+        _axZ.normalize();
+        _axX.crossVectors(_axY, _axZ).normalize();
+        _rotMat.makeBasis(_axX, _axY, _axZ);
+        _rawHandQ.setFromRotationMatrix(_rotMat);
+        if (!hand2.hasHandQuat) { hand2.handQuat.copy(_rawHandQ); hand2.hasHandQuat = true; }
+        else hand2.handQuat.slerp(_rawHandQ, 0.36);
+      }
+    }
+
+    const th = getPinchThresholds();
+    const dIdx = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y) / palmSize;
+    const dRing = Math.hypot(lm[4].x - lm[16].x, lm[4].y - lm[16].y) / palmSize;
+
+    if (!hand2.pinchIdx && dIdx < th.idxIn) {
+      hand2.pinchIdx = true;
+      if (!heldItem2) {
+        const cand = findTargetItem(hand2.cx * 2 - 1, -(hand2.cy * 2 - 1));
+        if (cand && cand !== heldItem) grabItem2(cand);
+      }
+    } else if (hand2.pinchIdx && dIdx > th.idxOut) {
+      hand2.pinchIdx = false;
+      if (heldItem2) releaseItem2(dIdx > 0.72);
+    }
+
+    if (!hand2.pinchRing && dRing < th.ringIn && dIdx > th.idxIn + 0.08) {
+      hand2.pinchRing = true;
+      if (heldItem2) useItem(heldItem2);
+    } else if (hand2.pinchRing && dRing > th.ringIn + 0.12) {
+      hand2.pinchRing = false;
+    }
+
+    airCursor2.style.left = (hand2.cx * window.innerWidth) + 'px';
+    airCursor2.style.top = (hand2.cy * window.innerHeight) + 'px';
+    airCursor2.classList.add('visible');
+    airCursor2.classList.toggle('holding', !!heldItem2);
+  }
+
+  function drawHandSkeleton(lm, lm2 = null) {
     camCtx.clearRect(0, 0, camCanvas.width, camCanvas.height);
     if (!lm) {
       camCtx.strokeStyle = 'rgba(251, 191, 36, 0.55)';
@@ -2669,18 +4713,22 @@
       return;
     }
     const conns = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-    camCtx.strokeStyle = '#38bdf8'; camCtx.lineWidth = 2;
-    conns.forEach(([a, b]) => {
-      camCtx.beginPath();
-      camCtx.moveTo(lm[a].x * camCanvas.width, lm[a].y * camCanvas.height);
-      camCtx.lineTo(lm[b].x * camCanvas.width, lm[b].y * camCanvas.height);
-      camCtx.stroke();
-    });
     const tips = [4, 8, 12, 16];
-    lm.forEach((p, idx) => {
-      camCtx.fillStyle = tips.includes(idx) ? '#34d399' : '#f8fafc';
-      camCtx.beginPath(); camCtx.arc(p.x * camCanvas.width, p.y * camCanvas.height, tips.includes(idx) ? 4 : 2.2, 0, Math.PI * 2); camCtx.fill();
-    });
+    const renderOne = (pts, lineCol, tipCol) => {
+      camCtx.strokeStyle = lineCol; camCtx.lineWidth = 2;
+      conns.forEach(([a, b]) => {
+        camCtx.beginPath();
+        camCtx.moveTo(pts[a].x * camCanvas.width, pts[a].y * camCanvas.height);
+        camCtx.lineTo(pts[b].x * camCanvas.width, pts[b].y * camCanvas.height);
+        camCtx.stroke();
+      });
+      pts.forEach((p, idx) => {
+        camCtx.fillStyle = tips.includes(idx) ? tipCol : '#f8fafc';
+        camCtx.beginPath(); camCtx.arc(p.x * camCanvas.width, p.y * camCanvas.height, tips.includes(idx) ? 4 : 2.2, 0, Math.PI * 2); camCtx.fill();
+      });
+    };
+    renderOne(lm, '#38bdf8', '#34d399');
+    if (lm2 && simCfg.twoHands) renderOne(lm2, '#fb923c', '#fde047');
     // Draw subtle edge turn-zones when open palm is active so user sees exact turn borders!
     if (handState.isOpenPalmVisual) {
       const cw = camCanvas.width, ch = camCanvas.height;
@@ -2693,11 +4741,27 @@
   }
 
   function handleNoHand(msg = '🔍 Покажите руку в кадре') {
+    // If user swung knife-hand fast out of camera frame, still launch the slash along its exit vector!
+    if (simCfg.sliceMode && sliceSwipeHist.length >= 2) {
+      const now = performance.now();
+      const oldP = sliceSwipeHist[0], newP = sliceSwipeHist[sliceSwipeHist.length - 1];
+      if ((now - newP.t < 240) && (now - lastSlashTs > 340)) {
+        const sdx = newP.x - oldP.x, sdy = newP.y - oldP.y;
+        if (Math.hypot(sdx, sdy) > 0.085) {
+          lastSlashTs = now;
+          launchEnergySlash((oldP.x + newP.x) * 0.5, (oldP.y + newP.y) * 0.5, sdx, sdy);
+        }
+      }
+    }
+    sliceSwipeHist.length = 0;
     camPip.classList.remove('hand-found');
     camPipTag.textContent = activeEngine === 'localcv' ? 'CV: НЕТ РУКИ' : 'AI: НЕТ РУКИ';
     camPipTag.style.color = '#fbbf24';
     drawHandSkeleton(null);
     handState.visible = false;
+    handState.hasHandQuat = false;
+    handState.rawLm = null;
+    handState.rawWorldLm = null;
     handState.walkX = 0; handState.walkY = 0;
     handState.turnDir = null; handState.turnYawRate = 0; handState.turnPitchRate = 0;
     handLaser.visible = false;
@@ -2864,7 +4928,7 @@
       handState.walkX = 0; handState.walkY = 0;
       if (!localCV.grabActive) {
         localCV.grabActive = true;
-        if (!heldItem) { const f = findTargetItem(0, 0) || findTargetItem(ndcX, ndcY); if (f) grabItem(f); }
+        if (!heldItem) { const f = findTargetItem(ndcX, ndcY) || hoveredItem; if (f) grabItem(f); }
       }
       setGestureBadge(heldItem ? `🤏 Держу: ${heldItem.name}` : '✊ Захват');
       return;
@@ -2917,7 +4981,7 @@
         const modelUrl = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
         const hlOpts = {
           baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
-          runningMode: 'VIDEO', numHands: 1,
+          runningMode: 'VIDEO', numHands: simCfg.twoHands ? 2 : 1,
           minHandDetectionConfidence: 0.30, minHandPresenceConfidence: 0.30, minTrackingConfidence: 0.30
         };
         try {
@@ -2936,14 +5000,17 @@
       try {
         if (!handState.handsInstance) {
           const hands = new window.Hands({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}` });
-          hands.setOptions({ maxNumHands: 1, modelComplexity: 0, minDetectionConfidence: 0.35, minTrackingConfidence: 0.35 });
+          hands.setOptions({ maxNumHands: simCfg.twoHands ? 2 : 1, modelComplexity: 0, minDetectionConfidence: 0.35, minTrackingConfidence: 0.35 });
           hands.onResults((results) => {
             if (!handState.cameraActive || activeEngine !== 'legacy') return;
             if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-              camPip.classList.add('hand-found'); camPipTag.textContent = 'AI РУКА ✓'; camPipTag.style.color = '#34d399';
-              drawHandSkeleton(results.multiHandLandmarks[0]);
-              processHandLandmarks(results.multiHandLandmarks[0]);
-            } else handleNoHand();
+              const lm2 = (simCfg.twoHands && results.multiHandLandmarks.length > 1) ? results.multiHandLandmarks[1] : null;
+              const wlm2 = (lm2 && results.multiHandWorldLandmarks) ? results.multiHandWorldLandmarks[1] : null;
+              camPip.classList.add('hand-found'); camPipTag.textContent = lm2 ? 'AI 2 РУКИ ✓' : 'AI РУКА ✓'; camPipTag.style.color = '#34d399';
+              drawHandSkeleton(results.multiHandLandmarks[0], lm2);
+              processHandLandmarks(results.multiHandLandmarks[0], results.multiHandWorldLandmarks && results.multiHandWorldLandmarks[0]);
+              processSecondHandLandmarks(lm2, wlm2);
+            } else { processSecondHandLandmarks(null, null); handleNoHand(); }
           });
           if (typeof hands.initialize === 'function') await hands.initialize();
           handState.handsInstance = hands;
@@ -2987,6 +5054,7 @@
       handState.cameraActive = true;
       camPip.classList.toggle('rear', handState.facingMode === 'environment');
       camPip.classList.add('visible');
+      camPip.classList.toggle('pip-hidden', !simCfg.showCamPip);
       btnCam.textContent = '📷 ВКЛ'; btnCam.classList.add('cam-on');
       camPipTag.textContent = selectedMode === 'ai' ? 'AI GPU (10-20с)...' : 'LOCAL CV...';
 
@@ -3018,7 +5086,7 @@
     if (handState.stream) { handState.stream.getTracks().forEach(t => t.stop()); handState.stream = null; }
     camVideo.srcObject = null; camCtx.clearRect(0, 0, camCanvas.width, camCanvas.height);
     camPip.classList.remove('visible', 'hand-found');
-    airCursor.classList.remove('visible'); gestureBadge.classList.remove('show'); handLaser.visible = false;
+    airCursor.classList.remove('visible'); airCursor2.classList.remove('visible', 'holding'); hand2.visible = false; gestureBadge.classList.remove('show'); handLaser.visible = false;
     btnCam.textContent = '📷 Камера'; btnCam.classList.remove('cam-on');
   }
 
@@ -3054,10 +5122,13 @@
         try {
           const results = handState.handLandmarker.detectForVideo(procCanvas, ts);
           if (results && results.landmarks && results.landmarks.length > 0) {
-            camPip.classList.add('hand-found'); camPipTag.textContent = 'AI ✓'; camPipTag.style.color = '#34d399';
-            drawHandSkeleton(results.landmarks[0]);
-            processHandLandmarks(results.landmarks[0]);
-          } else handleNoHand();
+            const lm2 = (simCfg.twoHands && results.landmarks.length > 1) ? results.landmarks[1] : null;
+            const wlm2 = (lm2 && results.worldLandmarks) ? results.worldLandmarks[1] : null;
+            camPip.classList.add('hand-found'); camPipTag.textContent = lm2 ? 'AI 2 РУКИ ✓' : 'AI ✓'; camPipTag.style.color = '#34d399';
+            drawHandSkeleton(results.landmarks[0], lm2);
+            processHandLandmarks(results.landmarks[0], results.worldLandmarks && results.worldLandmarks[0]);
+            processSecondHandLandmarks(lm2, wlm2);
+          } else { processSecondHandLandmarks(null, null); handleNoHand(); }
         } catch (e) {}
       } else if (activeEngine === 'legacy' && !handState.busy && handState.handsInstance) {
         handState.busy = true;
@@ -3093,6 +5164,15 @@
       if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) {
         if (b.topY + 0.16 > y) y = b.topY + 0.16;
       }
+    }
+    if (currentLocation === 'minecraft' && mcBlocks.size > 0) {
+      const rx = Math.round(x), rz = Math.round(z);
+      mcBlocks.forEach((blk) => {
+        if (blk.ix === rx && blk.iz === rz) {
+          const top = blk.iy + 1.02;
+          if (top > y) y = top;
+        }
+      });
     }
     return y;
   }
@@ -3167,15 +5247,29 @@
       _v2.y = Math.max(0.32, _v2.y);
       heldItem.mesh.position.lerp(_v2, Math.min(1, dt * 16));
 
-      // Rotate object with hand tilt (pitch/yaw/roll) relative to camera!
-      _e1.set(
-        player.pitch + (handState.cameraActive && handState.visible ? handState.handPitch : 0),
-        player.yaw + (handState.cameraActive && handState.visible ? handState.handYaw : 0),
-        handState.cameraActive && handState.visible ? handState.handRoll * 0.45 : 0,
-        'YXZ'
-      );
-      _q1.setFromEuler(_e1);
-      heldItem.mesh.quaternion.slerp(_q1, Math.min(1, dt * 14));
+      // True 3D Quaternion hand rotation (pitch + yaw + roll) with 1.45x comfort gain!
+      if (handState.cameraActive && handState.visible && handState.hasHandQuat) {
+        _rotQDelta.copy(handState.handQuat).multiply(grabHandQuatInv);
+        if (_rotQDelta.w < 0) {
+          _rotQDelta.x = -_rotQDelta.x; _rotQDelta.y = -_rotQDelta.y;
+          _rotQDelta.z = -_rotQDelta.z; _rotQDelta.w = -_rotQDelta.w;
+        }
+        const halfAng = Math.acos(Math.min(1, Math.max(-1, _rotQDelta.w)));
+        const sinHalf = Math.sin(halfAng);
+        if (sinHalf > 1e-4 && halfAng > 0.015) {
+          _rotAxis.set(_rotQDelta.x / sinHalf, _rotQDelta.y / sinHalf, _rotQDelta.z / sinHalf).normalize();
+          const gain = heldItem.type === 'pistol' ? 1.2 : 1.5;
+          _rotQBoost.setFromAxisAngle(_rotAxis, halfAng * 2 * gain);
+        } else {
+          _rotQBoost.identity();
+        }
+        _rotQTarget.copy(camera.quaternion).multiply(_rotQBoost).multiply(grabItemLocalQuat);
+        heldItem.mesh.quaternion.slerp(_rotQTarget, Math.min(1, dt * 16));
+      } else {
+        _e1.set(player.pitch, player.yaw, 0, 'YXZ');
+        _q1.setFromEuler(_e1);
+        heldItem.mesh.quaternion.slerp(_q1, Math.min(1, dt * 14));
+      }
 
       // Record position + palm scale + Y for natural forward throw detection
       holdHistory.push({ pos: heldItem.mesh.position.clone(), scale: handState.depthScale, cy: handState.cy, t: nowMs });
@@ -3224,15 +5318,24 @@
       const gNdcY = (handState.cameraActive && handState.visible) ? -(handState.cy * 2 - 1) * 0.72 : -0.05;
       _v1.set(gNdcX, gNdcY, 0.5).unproject(camera).sub(camera.position).normalize();
       spawner.ghostPos.copy(camera.position).addScaledVector(_v1, 2.2);
-      spawner.ghostPos.y = Math.max(getFloorHeightAt(spawner.ghostPos.x, spawner.ghostPos.z) + 0.08, spawner.ghostPos.y);
-      spawner.ghostMesh.position.lerp(spawner.ghostPos, Math.min(1, dt * 16));
-      spawner.ghostMesh.rotation.y += dt * 1.4;
+      if (MC_BLOCK_SHAPES.has(spawner.activeShape) || spawner.activeShape === 'mc_break') {
+        const ix = Math.round(spawner.ghostPos.x);
+        const iz = Math.round(spawner.ghostPos.z);
+        const iy = Math.max(0, Math.round(spawner.ghostPos.y - 0.5));
+        spawner.ghostPos.set(ix, iy + 0.5, iz);
+        spawner.ghostMesh.position.lerp(spawner.ghostPos, Math.min(1, dt * 24));
+        spawner.ghostMesh.rotation.set(0, 0, 0);
+      } else {
+        spawner.ghostPos.y = Math.max(getFloorHeightAt(spawner.ghostPos.x, spawner.ghostPos.z) + 0.08, spawner.ghostPos.y);
+        spawner.ghostMesh.position.lerp(spawner.ghostPos, Math.min(1, dt * 16));
+        spawner.ghostMesh.rotation.y += dt * 1.4;
+      }
     }
 
     // Player Body Physics Collision + Object-to-Object Collision (player can physically push & kick cubes/balls!)
     for (let i = 0; i < interactiveItems.length; i++) {
       const it = interactiveItems[i];
-      if (it === heldItem || it.floating) continue;
+      if (it === heldItem || it === heldItem2 || it.floating || it.frozenInAir) continue;
       // Player cylinder collision (radius 0.58m)
       const dx = it.mesh.position.x - player.pos.x;
       const dz = it.mesh.position.z - player.pos.z;
@@ -3251,7 +5354,7 @@
       // Simple object-to-object separation & transfer
       for (let j = i + 1; j < interactiveItems.length; j++) {
         const it2 = interactiveItems[j];
-        if (it2 === heldItem || it2.floating) continue;
+        if (it2 === heldItem || it2.floating || it2.frozenInAir) continue;
         const ox = it2.mesh.position.x - it.mesh.position.x;
         const oy = it2.mesh.position.y - it.mesh.position.y;
         const oz = it2.mesh.position.z - it.mesh.position.z;
@@ -3268,24 +5371,142 @@
       }
     }
 
-    // Hover targeting: uses Eye-Gaze cursor if enabled, or Hand Air-Cursor when visible, or center reticle!
+    // 2.0-second Activation Hold for Freezing / Unfreezing held MC Mob!
+    if (mobFreezeHold.active && mobFreezeHold.item) {
+      if (heldItem !== mobFreezeHold.item || !interactiveItems.includes(mobFreezeHold.item)) {
+        mobFreezeHold.active = false; mobFreezeHold.item = null; mobFreezeHold.done = false;
+      } else {
+        const heldSec = (nowMs - mobFreezeHold.startMs) / 1000;
+        const m = mobFreezeHold.item;
+        m.mesh.position.x += (Math.random() - 0.5) * 0.015;
+        m.mesh.position.y += (Math.random() - 0.5) * 0.015;
+        if (m.subParts && m.subParts.bodyMat) {
+          m.subParts.bodyMat.emissive.setHex(m.frozenInAir ? 0xf59e0b : 0x38bdf8);
+          m.subParts.bodyMat.emissiveIntensity = 0.25 + Math.min(0.65, heldSec * 0.35);
+        }
+        if (heldSec >= 2.0 && !mobFreezeHold.done) {
+          mobFreezeHold.done = true;
+          if (m.subParts && m.subParts.bodyMat) { m.subParts.bodyMat.emissive.setHex(0x000000); m.subParts.bodyMat.emissiveIntensity = 0; }
+          completeMobFreezeToggle(m);
+        }
+      }
+    }
+
+    // Active Limb Pulling (Limb by Limb): stretch multi-strand tendons + spine, shake mob, tear off!
+    if (pulledLimb) {
+      const { mob, part, stretchCord, strands, spineNodes, threshold } = pulledLimb;
+      if (!mob || !mob.frozenInAir || part.detached || !interactiveItems.includes(mob)) {
+        cancelPullLimb();
+      } else {
+        mob.mesh.updateMatrixWorld(true);
+        const socketWorld = part.socketPos.clone().applyMatrix4(mob.mesh.matrixWorld);
+        const pullNdcX = (handState.cameraActive && handState.visible) ? (handState.cx * 2 - 1) : 0;
+        const pullNdcY = (handState.cameraActive && handState.visible) ? -(handState.cy * 2 - 1) : 0;
+        const pullRayDist = Math.max(1.05, camera.position.distanceTo(socketWorld));
+        _v2d.set(pullNdcX, pullNdcY);
+        raycaster.setFromCamera(_v2d, camera);
+        const targetWorld = camera.position.clone().addScaledVector(raycaster.ray.direction, pullRayDist);
+        const deltaW = targetWorld.clone().sub(socketWorld);
+        const pullDist = deltaW.length();
+        pulledLimb.pullDist = pullDist;
+
+        const invMobMat = new THREE.Matrix4().copy(mob.mesh.matrixWorld).invert();
+        const clampedTargetW = socketWorld.clone().addScaledVector(deltaW.lengthSq() > 1e-6 ? deltaW.clone().normalize() : part.stumpDir, Math.min(pullDist, threshold * 1.05));
+        const localPos = clampedTargetW.clone().applyMatrix4(invMobMat);
+        part.group.position.lerp(localPos, Math.min(1, dt * 18));
+
+        const limbNowW = new THREE.Vector3();
+        part.group.getWorldPosition(limbNowW);
+        const spanVec = limbNowW.clone().sub(socketWorld);
+        const spanLen = Math.max(0.04, spanVec.length());
+        const tension = Math.min(1, pullDist / threshold);
+        const thin = Math.max(0.38, 1.05 - tension * 0.58);
+        stretchCord.position.copy(socketWorld).add(limbNowW).multiplyScalar(0.5);
+        stretchCord.scale.set(thin, spanLen, thin);
+        const dirW = spanVec.clone().normalize();
+        const upW = new THREE.Vector3(0, 1, 0);
+        if (Math.abs(dirW.dot(upW)) < 0.999) stretchCord.quaternion.setFromUnitVectors(upW, dirW);
+
+        if (strands && strands.length) {
+          for (let ti = 0; ti < strands.length; ti++) {
+            const st = strands[ti];
+            const offW = st.offset.clone().applyQuaternion(stretchCord.quaternion).multiplyScalar(1 - tension * 0.45);
+            st.mesh.position.copy(stretchCord.position).add(offW);
+            st.mesh.quaternion.copy(stretchCord.quaternion);
+            st.mesh.scale.set(thin, spanLen * 1.02, thin);
+          }
+        }
+        if (spineNodes.length > 0) {
+          for (let si = 0; si < spineNodes.length; si++) {
+            const frac = (si + 1) / (spineNodes.length + 1);
+            spineNodes[si].position.copy(socketWorld).lerp(limbNowW, frac);
+            spineNodes[si].quaternion.copy(stretchCord.quaternion);
+          }
+        }
+
+        mob.mesh.position.set(
+          mob.freezePos.x + (Math.random() - 0.5) * 0.05 * tension,
+          mob.freezePos.y + (Math.random() - 0.5) * 0.05 * tension,
+          mob.freezePos.z + (Math.random() - 0.5) * 0.05 * tension
+        );
+        if (tension > 0.30 && nowMs - pulledLimb.lastSoundTs > 200) {
+          pulledLimb.lastSoundTs = nowMs;
+          sfx.limbStretch();
+          spawnBloodBurst(socketWorld, 5, false, dirW);
+        }
+        if (pullDist >= threshold) {
+          tearOffLimb(pulledLimb);
+        }
+      }
+    }
+
+    // Hover targeting: check individual limbs on frozen mobs FIRST, then objects!
+    const prevLimb = hoveredLimb;
+    hoveredLimb = null;
+    const aimX = (simCfg.eyeMode && simCfg.eyeReady) ? (simCfg.eyeX * 2 - 1) : ((handState.cameraActive && handState.visible) ? (handState.cx * 2 - 1) : 0);
+    const aimY = (simCfg.eyeMode && simCfg.eyeReady) ? -(simCfg.eyeY * 2 - 1) : ((handState.cameraActive && handState.visible) ? -(handState.cy * 2 - 1) : 0);
     if (heldItem) {
       hoveredItem = heldItem;
-    } else if (simCfg.eyeMode && simCfg.eyeReady) {
-      hoveredItem = findTargetItem(simCfg.eyeX * 2 - 1, -(simCfg.eyeY * 2 - 1));
-    } else if (handState.cameraActive && handState.visible) {
-      hoveredItem = findTargetItem(handState.cx * 2 - 1, -(handState.cy * 2 - 1)) || findTargetItem(0, 0);
+    } else if (pulledLimb) {
+      hoveredLimb = pulledLimb.part;
+      hoveredItem = pulledLimb.mob;
     } else {
-      hoveredItem = findTargetItem(0, 0);
+      hoveredLimb = findTargetLimb(aimX, aimY);
+      hoveredItem = hoveredLimb ? hoveredLimb.mob : findTargetItem(aimX, aimY);
     }
-    reticleEl.classList.toggle('holding', !!heldItem);
-    reticleEl.classList.toggle('targeting', !heldItem && !!hoveredItem);
+    if (prevLimb && prevLimb !== hoveredLimb && (!pulledLimb || pulledLimb.part !== prevLimb)) {
+      setLimbHighlight(prevLimb, false);
+    }
+    if (hoveredLimb && !hoveredLimb.detached) {
+      setLimbHighlight(hoveredLimb, true);
+      lastHoveredLimb = hoveredLimb;
+      lastHoveredLimbTs = nowMs;
+    }
+    if (hoveredItem && hoveredItem !== heldItem) {
+      lastHoveredItem = hoveredItem;
+      lastHoveredTs = nowMs;
+    }
+    reticleEl.classList.toggle('holding', !!heldItem || !!pulledLimb);
+    reticleEl.classList.toggle('targeting', !heldItem && !pulledLimb && (!!hoveredItem || !!hoveredLimb));
 
-    if (heldItem) {
-      targetLabelEl.textContent = `🤏 ${heldItem.name}`;
+    if (pulledLimb) {
+      const pct = Math.min(100, Math.round((pulledLimb.pullDist / pulledLimb.threshold) * 100));
+      targetLabelEl.textContent = `🩸 Отрыв «${pulledLimb.part.label}»: ${pct}%`;
+      targetLabelEl.classList.add('show');
+    } else if (mobFreezeHold.active && mobFreezeHold.item) {
+      const sec = Math.min(2.0, (nowMs - mobFreezeHold.startMs) / 1000).toFixed(1);
+      targetLabelEl.textContent = mobFreezeHold.item.frozenInAir ? `🔓 Разморозка моба: ${sec}с / 2.0с` : `🧊 Заморозка моба: ${sec}с / 2.0с`;
+      targetLabelEl.classList.add('show');
+    } else if (heldItem) {
+      targetLabelEl.textContent = heldItem.isMcMob
+        ? (heldItem.frozenInAir ? `🧊 ${heldItem.name} (держи ⚡ 2с — разморозить)` : `🤏 ${heldItem.name} (держи ⚡ 2с — заморозить)`)
+        : `🤏 ${heldItem.name}`;
+      targetLabelEl.classList.add('show');
+    } else if (hoveredLimb) {
+      targetLabelEl.textContent = `🩸 ${hoveredLimb.mob.name}: ${hoveredLimb.label} (щипок и тяни!)`;
       targetLabelEl.classList.add('show');
     } else if (hoveredItem) {
-      targetLabelEl.textContent = `🎯 ${hoveredItem.name}`;
+      targetLabelEl.textContent = hoveredItem.frozenInAir ? `🧊 ${hoveredItem.name} (торс — возьми и ⚡ 2с)` : `🎯 ${hoveredItem.name}`;
       targetLabelEl.classList.add('show');
     } else {
       targetLabelEl.classList.remove('show');
@@ -3335,8 +5556,143 @@
         item.subParts.spkR.scale.set(p, 1, p);
       }
 
-      if (item !== heldItem) {
-        if (item.floating) {
+      if (item === heldItem2) {
+        const ndcX2 = hand2.visible ? (hand2.cx * 2 - 1) : 0.35;
+        const ndcY2 = hand2.visible ? -(hand2.cy * 2 - 1) : -0.1;
+        const dist2 = hand2.visible ? Math.max(1.0, Math.min(3.2, 2.35 - (hand2.depthScale - 0.16) * 5.2)) : 1.7;
+        _v1.set(ndcX2, ndcY2, 0.5).unproject(camera).sub(camera.position).normalize();
+        const tgt2 = camera.position.clone().addScaledVector(_v1, dist2);
+        item.mesh.position.lerp(tgt2, Math.min(1, dt * 16));
+        if (hand2.hasHandQuat) {
+          _rotQDelta.copy(hand2.handQuat).multiply(hand2.grabHandQuatInv);
+          const halfA = Math.acos(Math.min(1, Math.max(-1, Math.abs(_rotQDelta.w))));
+          const sinH = Math.sin(halfA);
+          if (sinH > 0.002) {
+            const s = _rotQDelta.w < 0 ? -1 : 1;
+            _rotAxis.set((_rotQDelta.x * s) / sinH, (_rotQDelta.y * s) / sinH, (_rotQDelta.z * s) / sinH).normalize();
+            _rotQBoost.setFromAxisAngle(_rotAxis, Math.min(Math.PI * 1.5, halfA * 2 * 1.5));
+          } else _rotQBoost.identity();
+          _rotQTarget.copy(camera.quaternion).multiply(_rotQBoost).multiply(hand2.grabItemLocalQuat);
+          item.mesh.quaternion.slerp(_rotQTarget, Math.min(1, dt * 15));
+        }
+        hand2.holdHistory.push({ pos: item.mesh.position.clone(), t: nowMs });
+        if (hand2.holdHistory.length > 6) hand2.holdHistory.shift();
+      }
+
+      if (item.type === 'mc_creeper' && item.armed) {
+        item.fuse -= dt;
+        const pulse = Math.sin(elapsed * 28) > 0;
+        const sc = 1 + (2.0 - Math.max(0, item.fuse)) * 0.14;
+        item.mesh.scale.set(sc, sc, sc);
+        if (item.subParts && item.subParts.bodyMat) item.subParts.bodyMat.emissive.setHex(pulse ? 0xffffff : 0x000000);
+        if (item.fuse <= 0) {
+          item.armed = false;
+          item.mesh.scale.set(1, 1, 1);
+          if (item.subParts && item.subParts.bodyMat) item.subParts.bodyMat.emissive.setHex(0x000000);
+          const bp = item.mesh.position.clone();
+          if (heldItem === item) releaseItem(false);
+          if (heldItem2 === item) releaseItem2(false);
+          spawnExplosion(bp, 1.35);
+          item.mesh.position.copy(item.homePos);
+          item.vel.set(0, 0, 0);
+        }
+      }
+
+      if (item.isMcMob) {
+        if (item.hurtTimer > 0) {
+          item.hurtTimer -= dt;
+          if (item.subParts && item.subParts.bodyMat && (!mobFreezeHold.active || mobFreezeHold.item !== item)) {
+            item.subParts.bodyMat.emissive.setHex(item.hurtTimer > 0 ? 0xef4444 : 0x000000);
+            item.subParts.bodyMat.emissiveIntensity = item.hurtTimer > 0 ? 0.55 : 0;
+          }
+        }
+        if (item.bleedTimer > 0 && item.openStumps && item.openStumps.length > 0) {
+          item.bleedTimer -= dt;
+          item.dripAccum = (item.dripAccum || 0) + dt;
+          const dripInterval = item.bleedTimer > 4.5 ? 0.14 : 0.28;
+          if (item.dripAccum > dripInterval) {
+            item.dripAccum = 0;
+            item.mesh.updateMatrixWorld(true);
+            const st = item.openStumps[Math.floor(Math.random() * item.openStumps.length)];
+            const wp = st.pos.clone().applyMatrix4(item.mesh.matrixWorld);
+            const wDir = st.dir.clone().transformDirection(item.mesh.matrixWorld);
+            const dr = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 5), goreMats.bloodBright);
+            dr.scale.set(0.85, 1.5, 0.85);
+            dr.position.copy(wp);
+            fxGroup.add(dr);
+            const pulse = item.bleedTimer > 4.5 ? 1.15 : 0.35;
+            activeParticles.push({
+              mesh: dr, life: 0, maxLife: 0.95, type: 'blood',
+              vel: new THREE.Vector3(
+                wDir.x * pulse + (Math.random() - 0.5) * 0.55,
+                wDir.y * pulse * 0.65 + (Math.random() * 0.35),
+                wDir.z * pulse + (Math.random() - 0.5) * 0.55
+              )
+            });
+          }
+        }
+        if (item.subParts && item.subParts.stasisRing) {
+          item.subParts.stasisRing.visible = !!item.frozenInAir;
+          if (item.frozenInAir) {
+            item.subParts.stasisRing.rotation.z = elapsed * 1.4;
+            item.subParts.stasisRing.material.opacity = 0.52 + Math.sin(elapsed * 4.5) * 0.22;
+          }
+        }
+        if (!item.frozenInAir && item !== heldItem && item !== heldItem2 && item.vel.lengthSq() < 0.12) {
+          if (!item.hasHead) {
+            item.mesh.rotation.z += (Math.PI * 0.48 - item.mesh.rotation.z) * Math.min(1, dt * 6);
+            item.mesh.rotation.x *= 0.9;
+          } else if (item.legsLeft === 0) {
+            item.mesh.rotation.x += (0.52 - item.mesh.rotation.x) * Math.min(1, dt * 5);
+            item.mesh.rotation.z += (Math.sin(elapsed * 5 + item.floatPhase) * 0.09 - item.mesh.rotation.z) * Math.min(1, dt * 5);
+          } else {
+            item.aiTimer -= dt;
+            if (item.aiTimer <= 0) {
+              item.aiTimer = 1.6 + Math.random() * 2.8;
+              if (Math.random() < 0.72) {
+                const ang = Math.random() * Math.PI * 2;
+                item.aiDirX = Math.sin(ang); item.aiDirZ = Math.cos(ang);
+              } else { item.aiDirX = 0; item.aiDirZ = 0; }
+            }
+            const injured = item.legsLeft < item.totalLegs;
+            const baseSpd = item.type === 'mc_zombie' ? 0.65 : 0.55;
+            const spd = injured ? baseSpd * (item.legsLeft / Math.max(1, item.totalLegs)) * 0.42 : baseSpd;
+            if (item.aiDirX !== 0 || item.aiDirZ !== 0) {
+              item.mesh.position.x = Math.max(-9.5, Math.min(9.5, item.mesh.position.x + item.aiDirX * spd * dt));
+              item.mesh.position.z = Math.max(-9.5, Math.min(9.5, item.mesh.position.z + item.aiDirZ * spd * dt));
+              const targetYaw = Math.atan2(item.aiDirX, item.aiDirZ);
+              item.mesh.rotation.y += (targetYaw - item.mesh.rotation.y) * Math.min(1, dt * (injured ? 3.2 : 6));
+              if (injured) {
+                const limpTilt = 0.28 + Math.abs(Math.sin(elapsed * 5.2)) * 0.18;
+                item.mesh.rotation.z += (limpTilt - item.mesh.rotation.z) * Math.min(1, dt * 7);
+                item.mesh.rotation.x += (Math.sin(elapsed * 5.2) * 0.12 - item.mesh.rotation.x) * Math.min(1, dt * 7);
+              } else {
+                item.mesh.rotation.x *= 0.85; item.mesh.rotation.z *= 0.85;
+              }
+              if (item.subParts && item.subParts.legs) {
+                item.subParts.legs.forEach((lgPart, idx) => {
+                  if (!lgPart.detached && lgPart.group) {
+                    lgPart.group.rotation.x = Math.sin(elapsed * (injured ? 5.2 : 8) + idx * Math.PI) * 0.42;
+                  }
+                });
+              }
+            }
+          }
+        }
+      }
+
+      if (item !== heldItem && item !== heldItem2) {
+        if (item.frozenInAir) {
+          if (!pulledLimb || pulledLimb.mob !== item) {
+            item.mesh.position.set(
+              item.freezePos.x,
+              item.freezePos.y + Math.sin(elapsed * 2.4 + item.floatPhase) * 0.018,
+              item.freezePos.z
+            );
+          }
+          item.vel.set(0, 0, 0);
+          item.angVel.set(0, 0, 0);
+        } else if (item.floating) {
           item.mesh.position.y += Math.sin(elapsed * 2.2 + item.floatPhase) * 0.002;
           item.mesh.position.addScaledVector(item.vel, dt);
           item.vel.multiplyScalar(0.95);
@@ -3436,6 +5792,9 @@
       if (remove) { fxGroup.remove(b.mesh); bullets.splice(i, 1); }
     }
 
+    // Update dangling Verlet physics spines
+    updatePhysicsSpines(dt);
+
     // Environment & particle FX
     for (let i = 0; i < envAnimators.length; i++) envAnimators[i](elapsed);
     for (let i = activeParticles.length - 1; i >= 0; i--) {
@@ -3451,8 +5810,117 @@
         p.vel.y -= 12 * dt;
         p.mesh.position.addScaledVector(p.vel, dt);
         p.mesh.scale.setScalar(1 - t);
+      } else if (p.type === 'blood') {
+        const fy = getFloorHeightAt(p.mesh.position.x, p.mesh.position.z) + 0.012;
+        if (p.mesh.position.y > fy) {
+          p.vel.y -= 14.5 * dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+        } else {
+          p.mesh.position.y = fy;
+          p.vel.set(0, 0, 0);
+          const s = 2.1 * (1 - t * 0.45);
+          p.mesh.scale.set(s, 0.14, s);
+        }
+      } else if (p.type === 'gib') {
+        const fy = getFloorHeightAt(p.mesh.position.x, p.mesh.position.z) + 0.025;
+        if (p.mesh.position.y > fy || p.vel.y > 0.1) {
+          p.vel.y -= 15.0 * dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          p.mesh.rotation.x += dt * 9;
+          p.mesh.rotation.z += dt * 8;
+          if (p.mesh.position.y <= fy) {
+            p.mesh.position.y = fy;
+            if (Math.abs(p.vel.y) > 0.8) {
+              p.vel.y = -p.vel.y * 0.34;
+              p.vel.x *= 0.55; p.vel.z *= 0.55;
+            } else {
+              p.vel.set(0, 0, 0);
+            }
+          }
+        }
+        if (t > 0.78) p.mesh.scale.setScalar(Math.max(0.01, (1 - t) / 0.22));
       }
     }
+
+    for (let ti = activeTntFuses.length - 1; ti >= 0; ti--) {
+      const tf = activeTntFuses[ti];
+      tf.fuse -= dt;
+      const blink = Math.sin(elapsed * 28) > 0;
+      const s = 1 + (2.5 - Math.max(0, tf.fuse)) * 0.08;
+      tf.mesh.scale.set(s, s, s);
+      tf.mesh.visible = blink || tf.fuse > 0.4;
+      if (tf.fuse <= 0) {
+        activeTntFuses.splice(ti, 1);
+        const pos = new THREE.Vector3(tf.ix, tf.iy + 0.5, tf.iz);
+        removeMcBlock(tf.ix, tf.iy, tf.iz, true);
+        spawnExplosion(pos, 1.5);
+      }
+    }
+
+    // Update flying 3D Energy Slash Waves & slice touched objects right at contact point!
+    for (let si = activeSlashes.length - 1; si >= 0; si--) {
+      const sl = activeSlashes[si];
+      sl.life += dt;
+      sl.pos.addScaledVector(sl.dir, sl.speed * dt);
+      sl.mesh.position.copy(sl.pos);
+      const prog = sl.life / sl.maxLife;
+      const sc = 1 + prog * 1.15;
+      sl.mesh.scale.set(sc, 1, sc);
+      sl.outerMat.opacity = Math.max(0, 0.88 * (1 - prog));
+      sl.coreMat.opacity = Math.max(0, 0.96 * (1 - prog));
+
+      // Check collision with sliceable spawned objects
+      const bladeRadius = 0.62 * sc;
+      for (let ii = interactiveItems.length - 1; ii >= 0; ii--) {
+        const it = interactiveItems[ii];
+        if (!it.sliceable || sl.hitSet.has(it.id)) continue;
+        const d = it.mesh.position.distanceTo(sl.pos);
+        if (d < bladeRadius + 0.34 * it.scale) {
+          sl.hitSet.add(it.id);
+          // Exact contact point projected onto the slash blade plane
+          const cutPt = it.mesh.position.clone().lerp(sl.pos, 0.45);
+          if (sliceItemAtPlane(it, cutPt, sl.cutNormal)) {
+            showToast('⚔️ Разрезано!', 700);
+          }
+        }
+      }
+
+      // Also slice placed Minecraft blocks in Minecraft mode into two flying voxel halves!
+      if (currentLocation === 'minecraft' && mcBlocks.size > 0) {
+        let hitBlk = null;
+        mcBlocks.forEach((blk) => {
+          if (hitBlk || blk.igniting) return;
+          const bPos = _v1.set(blk.ix, blk.iy + 0.5, blk.iz);
+          if (bPos.distanceTo(sl.pos) < bladeRadius + 0.52) hitBlk = blk;
+        });
+        if (hitBlk) {
+          const bPos = new THREE.Vector3(hitBlk.ix, hitBlk.iy + 0.5, hitBlk.iz);
+          removeMcBlock(hitBlk.ix, hitBlk.iy, hitBlk.iz, true);
+          const root = new THREE.Group(); root.position.copy(bPos);
+          const bMat = new THREE.MeshStandardMaterial({ color: hitBlk.type === 'mc_tnt' ? 0xef4444 : 0x84cc16, roughness: 0.85 });
+          const bMesh = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), bMat);
+          root.add(bMesh);
+          const tmpItem = {
+            id: 'mcblk_' + Date.now(), name: 'Блок', type: 'prop', color: '#84cc16',
+            homePos: bPos.clone(), scale: 1, power: 1, isSpawned: true, sliceable: true,
+            sliceMesh: bMesh, sliceDepth: 0, mesh: root, glowMat: bMat, aura: new THREE.Mesh(),
+            vel: new THREE.Vector3(), angVel: new THREE.Vector3()
+          };
+          interactGroup.add(root); interactiveItems.push(tmpItem);
+          sliceItemAtPlane(tmpItem, bPos.clone().lerp(sl.pos, 0.35), sl.cutNormal);
+        }
+      }
+
+      if (sl.life >= sl.maxLife) {
+        fxGroup.remove(sl.mesh);
+        activeSlashes.splice(si, 1);
+      }
+    }
+
+    // Update 3D Articulated VR Hands (First-Person perspective!)
+    const isMirrorCam = (handState.facingMode === 'user');
+    updateVRHandRig(vrHandRig1, handState.visible ? handState.rawLm : null, handState.rawWorldLm, handState.cx, handState.cy, handState.depthScale, !!heldItem || handState.pinchIndex, isMirrorCam, dt);
+    updateVRHandRig(vrHandRig2, (simCfg.twoHands && hand2.visible) ? hand2.rawLm : null, hand2.rawWorldLm, hand2.cx, hand2.cy, hand2.depthScale, !!heldItem2 || hand2.pinchIdx, isMirrorCam, dt);
 
     renderer.render(scene, camera);
   }
